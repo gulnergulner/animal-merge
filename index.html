@@ -24,7 +24,7 @@
 </head>
 <body>
 <div id="wrap">
-  <label>게임 모드 <select id="mode"><option value="animal">기존 동물</option><option value="pokemon">포켓몬 동물 얼굴</option><option value="egg">특별한 에그</option></select></label>
+  <label>게임 모드 <select id="mode"><option value="animal">기존 동물</option><option value="pokemon">포켓몬 동물 얼굴</option><option value="egg">특별한 에그</option><option value="sketch">연습장 친구들</option></select></label>
   <div id="hud">
     <div class="box"><small>점수</small><b id="score">0</b></div>
     <div class="box"><small>다음</small><canvas id="next" width="48" height="48" style="width:36px;height:36px"></canvas></div>
@@ -36,6 +36,7 @@
 </div>
 <script src="vendor/three.min.js"></script>
 <script src="merge-3d.js"></script>
+<script src="sketchbook.js"></script>
 <script>
 'use strict';
 // ───────── 설정 ─────────
@@ -85,7 +86,7 @@ const eggs = [
   ['오로라 에그','#8ef1df','#4458a4'], ['은하 에그','#c8a3ff','#382259'],
   ['태양신 에그','#fff4a1','#d77a28']
 ];
-const faceName = l => mode.value === 'egg' ? eggs[l][0] : mode.value === 'pokemon' ? pokemon[l] : ANIMALS[l].n;
+const faceName = l => mode.value === 'sketch' ? sketchbook.name(l) : mode.value === 'egg' ? eggs[l][0] : mode.value === 'pokemon' ? pokemon[l] : ANIMALS[l].n;
 
 function drawEgg(c,l,r,t) {
   const [,light,dark] = eggs[l];
@@ -211,6 +212,7 @@ function drawPokemon(c, l, r, t, blink) {
   c.restore();
 }
 function drawAnimal(c, l, r, t = 0, blink = false) {
+  if(mode.value === 'sketch') return sketchbook.draw(c,l,r);
   if(mode.value === 'egg') return drawEgg(c,l,r,t);
   if(mode.value === 'pokemon') return drawPokemon(c,l,r,t,blink);
   c.save();
