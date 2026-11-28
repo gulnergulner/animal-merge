@@ -16,11 +16,15 @@
   #evo{display:flex;gap:2px;background:rgba(0,0,0,.3);border-radius:10px;padding:4px;flex-wrap:nowrap}
   #evo canvas{width:30px;height:30px}
   #evo span{align-self:center;opacity:.5;font-size:10px}
-  #help{font-size:12px;opacity:.7}
+  #help{font-size:12px;opacity:.8;text-align:center}
+  #mode{font:inherit;color:#30204b;border:0;border-radius:8px;padding:4px 8px}
+  canvas#game{max-height:calc(100dvh - 185px)}
+  #evo{max-width:100%} #evo canvas{min-width:0;object-fit:contain}
 </style>
 </head>
 <body>
 <div id="wrap">
+  <label>얼굴 모드 <select id="mode"><option value="animal">기존 동물</option><option value="pokemon">포켓몬 동물 얼굴</option></select></label>
   <div id="hud">
     <div class="box"><small>점수</small><b id="score">0</b></div>
     <div class="box"><small>다음</small><canvas id="next" width="48" height="48" style="width:36px;height:36px"></canvas></div>
@@ -68,7 +72,73 @@ function star(c, x, y, rad, fill, spikes = 5) {
   c.closePath(); c.fillStyle = fill; c.fill();
 }
 
+const mode = document.getElementById('mode');
+const pokemon = ['피츄','피카츄','푸린','이브이','나옹','고라파덕','잠만보','블래키','프리져','스이쿤','뮤츠'];
+const faceName = l => mode.value === 'pokemon' ? pokemon[l] : ANIMALS[l].n;
+
+// 외부 이미지 없이 그리는 포켓몬 얼굴. 좌표 단위는 충돌 원의 반지름이다.
+function drawPokemon(c, l, r, t, blink) {
+  const fur = ['#ffe675','#ffd747','#ffb4d1','#bc8150','#ffdfab','#ffd74c','#315961','#353349','#9cdfff','#6bd0d6','#dfd8ee'][l];
+  c.save(); c.scale(r,r); c.lineWidth=.045; c.strokeStyle='#40344b'; c.lineJoin='round'; c.lineCap='round';
+  if (l >= 8) {
+    const aura=['#75d7ff','#81f5ff','#b493ff'][l-8];
+    c.save(); c.rotate(t*.45);
+    for(let i=0;i<8;i++){c.rotate(Math.PI/4); star(c,0,1.03,.095,aura,4)}
+    c.restore();
+  }
+  for(const s of [-1,1]) {
+    c.save(); c.scale(s,1);
+    if ([0,1,2,3,4,6,7,10].includes(l)) {
+      if(l===10) ell(c,.53,-.78,.16,.39,fur,.19);
+      else {
+        const tip = l===1 || l===3 || l===7 ? 1.32 : 1.03;
+        poly(c,[[.20,-.72],[.94,-tip],[.80,-.31]],fur);
+        if(l<2) poly(c,[[.61,-.80],[.94,-tip],[.86,-.68]],'#322e38',false);
+        if([2,3,4].includes(l)) poly(c,[[.44,-.70],[.82,-tip+.13],[.72,-.48]],l===3?'#624339':'#c57693',false);
+        if(l===7) poly(c,[[.56,-.99],[.69,-1.08],[.85,-.84],[.82,-.71]],'#ffd653',false);
+      }
+    }
+    if(l===9) ell(c,.49,-.45,.56,.65,'#8561af',.3);
+    c.restore();
+  }
+  circ(c,0,0,.96,fur,true);
+  switch(l){
+    case 0: case 1:
+      for(const s of [-1,1]) circ(c,s*.66,.22,.19,l?'#f04839':'#ff91a3'); break;
+    case 2: // 이마에 말린 앞머리
+      c.beginPath(); c.arc(-.08,-.70,.25,-2.7,1.7*Math.PI); c.fillStyle='#ffa2c5'; c.fill(); c.stroke(); break;
+    case 3:
+      poly(c,[[-.75,.54],[-.41,.63],[-.29,.52],[0,.68],[.34,.53],[.48,.67],[.79,.48],[.56,.8],[0,.96],[-.50,.82]],'#ffedc8',false); break;
+    case 4:
+      ell(c,0,-.65,.15,.32,'#ffd448',.1); for(const s of [-1,1]) for(const y of [.06,.25]) poly(c,[[s*.60,y],[s*1.13,y-.05],[s*.64,y+.06]],'#63493b',false); break;
+    case 5:
+      for(const x of [-.17,0,.17]) ell(c,x,-.91,.045,.19,'#443735',x*2,false); break;
+    case 6:
+      ell(c,0,.11,.80,.65,'#f6e7ca'); break;
+    case 7:
+      ell(c,0,-.57,.24,.30,'#ffdb60'); ell(c,0,-.57,.14,.19,fur,0,false); break;
+    case 8:
+      for(const x of [-.30,0,.30]) poly(c,[[x-.16,-.55],[x*1.5,-1.28+Math.abs(x)*.55],[x+.16,-.64]],'#539add'); break;
+    case 9:
+      poly(c,[[-.5,-.71],[-.38,-1.22],[0,-1.05],[.41,-1.24],[.51,-.72],[0,-.44]],'#76e8f3'); poly(c,[[-.18,-.83],[0,-.95],[.19,-.83],[0,-.68]],'#467fa5');
+      for(const s of [-1,1]) poly(c,[[s*.84,-.14],[s*.71,.13],[s*.84,.38],[s*.93,.09]],'#fff',false); break;
+    case 10:
+      for(const s of [-1,1]) poly(c,[[s*.74,-.35],[s*.19,-.09],[s*.26,.05],[s*.68,-.12]],'#a697c1',false); break;
+  }
+  for(const s of [-1,1]) {
+    const x=s*.38, y=-.10;
+    if(blink || l===6){c.beginPath(); c.moveTo(x-.14,y+.04); c.quadraticCurveTo(x,y-.04,x+.14,y+.04); c.stroke();}
+    else {
+      const eye=l===2?'#26899b':l===7?'#ce4449':l===10?'#8851af':'#382f3d';
+      ell(c,x,y,l===2?.20:.13,l===2?.24:.17,eye,s*(l>=8?.30:0)); circ(c,x-.04,y-.06,.047,'white');
+    }
+  }
+  if(l===5 || l===8) ell(c,0,.24,l===5?.48:.19,l===5?.23:.16,l===5?'#f4d69e':'#8097b4');
+  else {circ(c,0,.18,.047,'#4c3949'); c.beginPath(); c.moveTo(-.18,.33); c.quadraticCurveTo(0,.47,.18,.33); c.stroke();}
+  c.restore();
+}
 function drawAnimal(c, l, r, t = 0, blink = false) {
+  if(mode.value === 'pokemon') return drawPokemon(c,l,r,t,blink);
   c.save();
   c.scale(r, r);              // 이후 좌표는 반지름 1 기준
   c.lineWidth = Math.max(0.035, 1.6 / r);
@@ -339,11 +409,21 @@ function reset() {
 
 // 단계 표
 const evo = document.getElementById('evo');
-ANIMALS.forEach((a, i) => {
-  const e = document.createElement('canvas'); e.width = e.height = 60; e.title = (i + 1) + '단계: ' + a.n;
-  const c = e.getContext('2d'); c.translate(30, 31); drawAnimal(c, i, 24);
-  evo.appendChild(e);
-  if (i < MAXL) { const s = document.createElement('span'); s.textContent = '›'; evo.appendChild(s); }
+function drawGuide() {
+  evo.replaceChildren();
+  ANIMALS.forEach((_, i) => {
+    const e = document.createElement('canvas'); e.width = e.height = 60;
+    e.title = `${i + 1}단계: ${faceName(i)}`;
+    e.setAttribute('role','img'); e.setAttribute('aria-label',e.title);
+    const c = e.getContext('2d'); c.translate(30, 31); drawAnimal(c, i, 24);
+    evo.appendChild(e);
+    if (i < MAXL) { const s = document.createElement('span'); s.textContent = '›'; evo.appendChild(s); }
+  });
+}
+drawGuide();
+mode.addEventListener('change', () => {
+  effects = effects.filter(e => e.type !== 'label');
+  drawGuide(); drawNext();
 });
 
 // ───────── 사운드 ─────────
@@ -467,7 +547,7 @@ function mergeFx(x, y, nl, legendary = false) {
   burst(x, y, Math.round((16 + nl * 7) * (legendary ? 2.5 : 1)), [col, '#ffffff', '#ffe066', '#ff9ec7', '#9be7ff'], legendary ? 520 : 200 + nl * 28);
   // 단계 이름
   effects.push({ type: 'label', x, y: Math.max(40, y - r - 34), t: 0, life: 1.3,
-    txt: legendary ? '★ 전설 달성 ★' : `${nl + 1}단계 ${ANIMALS[nl].n}!`, col, size: legendary ? 34 : 18 + nl * 1.4 });
+    txt: legendary ? '★ 전설 달성 ★' : `${nl + 1}단계 ${faceName(nl)}!`, col, size: legendary ? 34 : 18 + nl * 1.4 });
   if (nl >= 7 || legendary) flash = Math.max(flash, legendary ? 0.9 : 0.25 + (nl - 7) * 0.12);
   if (nl >= 6 || legendary) shake = Math.max(shake, legendary ? 0.6 : 0.12 + (nl - 6) * 0.08);
   chime(nl, legendary);
@@ -550,7 +630,9 @@ cv.addEventListener('pointermove', e => setAim(e.clientX));
 cv.addEventListener('pointerdown', e => { pressed = true; setAim(e.clientX); });
 cv.addEventListener('pointerup', e => { if (!pressed) return; pressed = false; setAim(e.clientX); drop(); });
 cv.addEventListener('pointerleave', () => { pressed = false; });
+cv.addEventListener('pointerdown', () => mode.blur());
 window.addEventListener('keydown', e => {
+  if (e.target === mode) return;
   if (e.key === 'ArrowLeft') aimX -= 18;
   else if (e.key === 'ArrowRight') aimX += 18;
   else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); drop(); }
@@ -618,7 +700,7 @@ function render() {
   c.globalAlpha = 1;
   const top = balls.reduce((m, b) => Math.max(m, b.l), 0);
   c.font = 'bold 13px Malgun Gothic, sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(60,40,30,.7)';
-  c.fillText('최고 단계: ' + ANIMALS[top].n, L + 6, 24);
+  c.fillText('최고 단계: ' + faceName(top), L + 6, 24);
 
   if (flash > 0) { c.fillStyle = `rgba(255,250,225,${Math.min(1, flash) * 0.7})`; c.fillRect(-20, -20, W + 40, H + 40); }
 
@@ -628,7 +710,7 @@ function render() {
     c.font = 'bold 40px Malgun Gothic, sans-serif'; c.fillText('게임 오버', W / 2, 250);
     c.font = '22px Malgun Gothic, sans-serif';
     c.fillText('점수 ' + score, W / 2, 295);
-    c.fillText('최고 단계: ' + ANIMALS[top].n, W / 2, 330);
+    c.fillText('최고 단계: ' + faceName(top), W / 2, 330);
     c.fillStyle = '#ffd34d'; c.font = 'bold 20px Malgun Gothic, sans-serif';
     c.fillText('클릭하면 다시 시작', W / 2, 390);
   }
