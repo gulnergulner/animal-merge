@@ -24,7 +24,7 @@
 </head>
 <body>
 <div id="wrap">
-  <label>얼굴 모드 <select id="mode"><option value="animal">기존 동물</option><option value="pokemon">포켓몬 동물 얼굴</option></select></label>
+  <label>게임 모드 <select id="mode"><option value="animal">기존 동물</option><option value="pokemon">포켓몬 동물 얼굴</option><option value="egg">특별한 에그</option></select></label>
   <div id="hud">
     <div class="box"><small>점수</small><b id="score">0</b></div>
     <div class="box"><small>다음</small><canvas id="next" width="48" height="48" style="width:36px;height:36px"></canvas></div>
@@ -32,7 +32,7 @@
   </div>
   <canvas id="game"></canvas>
   <div id="evo"></div>
-  <div id="help">클릭/터치로 떨어뜨리기 (←→ 이동, 스페이스) · 같은 동물이 닿으면 다음 단계로 합쳐짐 · 빨간 선을 1초 넘기면 게임 오버</div>
+  <div id="help">클릭/터치로 떨어뜨리기 (←→ 이동, 스페이스) · 같은 조각 두 개가 닿으면 다음 단계로 합쳐짐 · 빨간 선을 1초 넘기면 게임 오버</div>
 </div>
 <script>
 'use strict';
@@ -74,7 +74,53 @@ function star(c, x, y, rad, fill, spikes = 5) {
 
 const mode = document.getElementById('mode');
 const pokemon = ['피츄','피카츄','푸린','이브이','나옹','고라파덕','잠만보','블래키','프리져','스이쿤','뮤츠'];
-const faceName = l => mode.value === 'pokemon' ? pokemon[l] : ANIMALS[l].n;
+// 이름, 껍질의 밝은색과 그림자색. 반지름과 합성 규칙은 다른 모드와 공유한다.
+const eggs = [
+  ['메추리 에그','#fff4ce','#bd926b'], ['새싹 에그','#deffab','#5da760'],
+  ['딸기 에그','#ffb8bb','#dc4769'], ['꿀벌 에그','#fff393','#f5a32d'],
+  ['파도 에그','#b9fff4','#2688c6'], ['벚꽃 에그','#fff0f6','#c883c3'],
+  ['용암 에그','#a56459','#432641'], ['달빛 에그','#929bff','#353168'],
+  ['오로라 에그','#8ef1df','#4458a4'], ['은하 에그','#c8a3ff','#382259'],
+  ['태양신 에그','#fff4a1','#d77a28']
+];
+const faceName = l => mode.value === 'egg' ? eggs[l][0] : mode.value === 'pokemon' ? pokemon[l] : ANIMALS[l].n;
+
+function drawEgg(c,l,r,t) {
+  const [,light,dark] = eggs[l];
+  c.save(); c.scale(r,r); c.lineJoin='round'; c.lineCap='round';
+  // 위는 좁고 아래는 통통한 껍질. 무늬도 같은 윤곽으로 잘라낸다.
+  c.beginPath(); c.moveTo(0,-1);
+  c.bezierCurveTo(.45,-1,.95,-.25,.95,.20); c.bezierCurveTo(.95,1.24,-.95,1.24,-.95,.20);
+  c.bezierCurveTo(-.95,-.25,-.45,-1,0,-1); c.closePath();
+  const glaze=c.createRadialGradient(-.32,-.49,.04,.05,.05,1.15);
+  glaze.addColorStop(0,'#fffdf1'); glaze.addColorStop(.32,light); glaze.addColorStop(1,dark);
+  c.fillStyle=glaze; c.fill(); c.lineWidth=.045; c.strokeStyle=dark; c.stroke(); c.save(); c.clip();
+  function wave(y,amp,col,width) {
+    c.beginPath(); c.moveTo(-1.2,y);
+    for(let i=0;i<3;i++){const x=-1.2+i*.8;c.bezierCurveTo(x+.24,y-amp,x+.52,y+amp,x+.8,y);}
+    c.strokeStyle=col; c.lineWidth=width; c.stroke();
+  }
+  function petals(x,y,size){
+    c.save(); c.translate(x,y); for(let i=0;i<5;i++){c.rotate(2*Math.PI/5); ell(c,0,-size*.55,size*.35,size*.54,'#fffbf4',0,false);}
+    circ(c,0,0,size*.25,'#f6bd45'); c.restore();
+  }
+  switch(l){
+    case 0: for(const [x,y,s] of [[-.4,.32,.12],[.31,-.35,.09],[.52,.26,.14],[-.22,-.51,.07],[.01,.64,.08]]) ell(c,x,y,s,s*.78,'#ac805e',.4,false); break;
+    case 1: ell(c,-.14,.03,.15,.31,'#47904c',-.83,false); ell(c,.16,-.09,.17,.35,'#63b950',.76,false); break;
+    case 2: for(let i=-1;i<=1;i++) for(let j=0;j<3;j++) ell(c,i*.39+.10*(j%2),-.34+j*.37,.044,.08,'#fff3b1',i*.25,false); break;
+    case 3: for(const y of [-.2,.32]) wave(y,.20,'#794e35',.24); break;
+    case 4: for(let i=0;i<3;i++) wave(-.11+i*.29,.37,i%2?'#39babb':'#d9ffff',.12); break;
+    case 5: petals(-.31,.22,.32); petals(.29,-.27,.25); petals(.42,.45,.16); break;
+    case 6: c.rotate(-.72); for(const y of [-.39,.24]){wave(y,.73,'#ff782f',.16); wave(y,.73,'#ffcf5e',.045);} break;
+    case 7: c.beginPath(); c.arc(0,-.04,.48,.5*Math.PI,1.5*Math.PI); c.bezierCurveTo(-.12,-.18,-.12,.22,0,.44); c.fillStyle='#fff1aa'; c.fill(); star(c,.26,-.18,.12,'#fffad8',4); break;
+    case 8: c.rotate(-.58); for(let i=0;i<4;i++) wave(-.42+i*.24+.04*Math.sin(t+i),.48,['#8affd2','#a8eaff','#ccb4ff','#ffaedb'][i],.13); break;
+    case 9: for(let i=0;i<24;i++){const a=i*2.4, d=Math.sqrt(i/24)*.93; circ(c,Math.cos(a)*d,Math.sin(a)*d,.022+.009*Math.cos(t+i),'#fff6df');} circ(c,.04,.05,.29,'#ffcba6'); ell(c,.04,.05,.52,.10,'#ddacff',-.45,false); break;
+    case 10: c.save(); c.rotate(t*.20); for(let i=0;i<12;i++){c.rotate(Math.PI/6);ell(c,0,-.50,.062,.17,'#fff4af',0,false);} c.restore(); circ(c,0,0,.33,'#f49d32'); circ(c,0,0,.245,'#fff7ab'); break;
+  }
+  c.restore(); ell(c,-.37,-.49,.075,.18,'rgba(255,255,255,.62)',.58,false);
+  if(l>=8) for(let i=0;i<3;i++){const a=t*.55+i*2.094;star(c,.91*Math.cos(a),.93*Math.sin(a),.073,'#fff6c2',4);}
+  c.restore();
+}
 
 // 외부 이미지 없이 그리는 포켓몬 얼굴. 좌표 단위는 충돌 원의 반지름이다.
 function drawPokemon(c, l, r, t, blink) {
@@ -138,6 +184,7 @@ function drawPokemon(c, l, r, t, blink) {
   c.restore();
 }
 function drawAnimal(c, l, r, t = 0, blink = false) {
+  if(mode.value === 'egg') return drawEgg(c,l,r,t);
   if(mode.value === 'pokemon') return drawPokemon(c,l,r,t,blink);
   c.save();
   c.scale(r, r);              // 이후 좌표는 반지름 1 기준
