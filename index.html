@@ -520,7 +520,7 @@ function beep(freq, dur = 0.12, type = 'sine', vol = 0.15, glide = 1.6, delay = 
 // ───────── 물리 (Verlet 적분 + 위치 보정) ─────────
 function makeBall(x, y, l, startR) {
   return {
-    x, y, px: x, py: y, l,
+    x, y, px: x, py: y, l, angle: 0, rollStartX: x,
     r: startR ?? ANIMALS[l].r, tr: ANIMALS[l].r,   // r: 현재 반지름, tr: 목표 반지름(합체 시 서서히 커짐)
     landed: false, overT: 0, dead: false, pop: 0,
     blink: 0, nextBlink: 1 + Math.random() * 4
@@ -530,6 +530,7 @@ function makeBall(x, y, l, startR) {
 function physics(h) {
   const g = GRAV * h * h;
   for (const b of balls) {
+    b.rollStartX = b.x;
     if (b.r < b.tr) b.r = Math.min(b.tr, b.r + b.tr * h * 5);
     let vx = (b.x - b.px) * 0.998, vy = (b.y - b.py) * 0.998;
     const sp = Math.hypot(vx, vy);
@@ -583,6 +584,7 @@ function physics(h) {
   // 충돌 보정으로 생기는 위쪽/옆쪽 속도 제한 → 동물이 튕겨 날아가지 않음 (낙하 속도는 그대로)
   const UP_MAX = 1.5, SIDE_MAX = 3;   // px/스텝 (= 360px/s, 720px/s)
   for (const b of balls) {
+    if (b.touch) b.angle += (b.x - b.rollStartX) / b.r; // 접촉 중 실제 이동 거리만큼 굴러간다.
     if (b.py - b.y > UP_MAX) b.py = b.y + UP_MAX;
     const vx = b.x - b.px;
     if (vx > SIDE_MAX) b.px = b.x - SIDE_MAX; else if (vx < -SIDE_MAX) b.px = b.x + SIDE_MAX;
@@ -745,7 +747,7 @@ function render(dt = 0) {
   }
   // 동물들
   for (const b of balls) {
-    c.save(); c.translate(b.x, b.y);
+    c.save(); c.translate(b.x, b.y); c.rotate(b.angle);
     if (b.pop > 0) { const s = 1 + Math.sin((1 - b.pop) * Math.PI) * 0.22; c.scale(s, s); }
     if (b.overT > 0) c.globalAlpha = 0.6 + 0.4 * Math.sin(time * 20);
     drawAnimal(c, b.l, b.r, time + b.x * 0.01, b.blink > 0);
