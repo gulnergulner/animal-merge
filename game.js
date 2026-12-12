@@ -46,7 +46,7 @@ const solid=color=>new T.MeshStandardMaterial({color});
 const tint=(color,opacity)=>new T.MeshBasicMaterial({color,opacity,transparent:true,depthWrite:false,side:T.DoubleSide});
 const half=4, limit=6, spawn=7.25;
 const trim=solid(0x6c5acd), base=solid(0x9787ff), glass=tint(0x8bd9ff,.095);
-const edge=tint(0xffffff,.85), danger=tint(0xff576b,.56);
+const edge=tint(0xffffff,.85), post=tint(0xffffff,.24), danger=tint(0xff576b,.56);
 mesh(box,trim,0,-.34,0,8.38,.44,8.38);
 mesh(box,base,0,-.15,0,8.46,.24,8.46);
 const tiles=[solid(0xffefd2),solid(0xffe4ba)];
@@ -54,7 +54,7 @@ for(let i=0;i<8;i++)for(let j=0;j<8;j++)
   mesh(box,tiles[(i+j)%2],i-3.5,-.05,j-3.5,1,.1,1);
 for(const s of [-1,1]){
   for(const t of [-1,1]){
-    mesh(cylinder,edge,s*4.06,3,t*4.06,.055,6,.055);
+    mesh(cylinder,post,s*4.06,3,t*4.06,.055,6,.055);
     mesh(cylinder,base,s*4.06,6,t*4.06,.13,.16,.13);
   }
   for(const swap of [true,false]){
@@ -71,7 +71,7 @@ for(const s of [-1,1]){
 const ring=mesh(new T.TorusGeometry(1,.045,8,64),solid(0x7541ff),0,.04,0,1,1,1);
 ring.rotation.x=Math.PI/2;
 const line=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V(0,1,0)]),
-  new T.LineDashedMaterial({color:0x6438cb,dashSize:.024,gapSize:.018,depthTest:false,transparent:true}));
+  new T.LineDashedMaterial({color:0x6438cb,dashSize:.024,gapSize:.018,transparent:true}));
 line.computeLineDistances();
 line.renderOrder=4;
 scene.add(line);
@@ -124,9 +124,38 @@ function clamp(p,r){
   p.x=T.MathUtils.clamp(p.x,r-half,half-r);
   p.z=T.MathUtils.clamp(p.z,r-half,half-r);
 }
+function makeAnimal(level){
+  const obj=models[level].clone();
+  obj.userData.eyes=obj.children.filter(child=>child.name==='eye');
+  obj.userData.blinkIn=1+Math.random()*4;
+  obj.userData.tilt=(Math.random()-.5)*.28;
+  return obj;
+}
+const gaze=new T.Quaternion(), pose=new T.Euler(), localView=new V();
+function eyeContact(obj,dt,attention){
+  const face=obj.userData;
+  // In an orthographic view, all faces share the same forward direction.
+  // A small inward turn makes animals at the edges look toward the player.
+  const screen=localView.copy(obj.position).project(camera);
+  const yaw=-screen.x*.16, pitch=screen.y*.16;
+  pose.set(pitch,yaw,reducedMotion.matches?0:face.tilt);
+  gaze.setFromEuler(pose).premultiply(camera.quaternion);
+  obj.quaternion.slerp(gaze,1-Math.exp(-9*attention*dt));
+
+  face.blinkIn-=dt;
+  if(face.blinkIn<0)face.blinkIn=2.4+Math.random()*4;
+  const blink=reducedMotion.matches?0:Math.max(0,1-Math.abs(face.blinkIn-.09)/.09);
+  for(const eye of face.eyes){
+    eye.scale.y=1-.91*blink;
+    eye.position.x=Math.sign(eye.position.x)*.34+yaw*.13;
+    eye.position.y=.115-pitch*.13;
+    eye.children[1].visible=eye.children[2].visible=blink<.65;
+  }
+}
 function queue(){
   if(preview)scene.remove(preview);
-  preview=models[current].clone();
+  preview=makeAnimal(current);
+  preview.quaternion.copy(camera.quaternion);
   preview.scale.setScalar(radii[current]);
   scene.add(preview);
   clamp(aim,radii[current]);
@@ -136,7 +165,7 @@ function queue(){
 }
 const disc=new T.CircleGeometry(1,32), shade=tint(0x713e63,.17);
 function add(level,pos,velocity=new V()){
-  const obj=models[level].clone(), r=radii[level];
+  const obj=makeAnimal(level), r=radii[level];
   obj.scale.setScalar(r);
   obj.quaternion.copy(camera.quaternion);
   obj.position.copy(pos);
@@ -349,7 +378,6 @@ function step(dt){
       // Apply rolling resistance once per step, outside the contact iterations.
       const drag=Math.exp(-1.8*dt);
       v.x*=drag;v.z*=drag;
-      if(speed<.12)obj.quaternion.slerp(camera.quaternion,.028);
     }
     b.shadow.position.set(p.x,.012,p.z);
     b.shadow.scale.setScalar(r*Math.max(.35,1-(p.y-r)*.1));
@@ -415,14 +443,16 @@ function tick(now){
   accumulator+=dt;
   while(accumulator>=1/120&&!over){step(1/120);accumulator-=1/120}
   animateBursts(dt);
-  for(const {obj,r} of balls){
+  for(const {obj,r,v,support} of balls){
+    const attention=support?1-T.MathUtils.smoothstep(v.length(),.12,.8):0;
+    eyeContact(obj,dt,attention);
     if(!obj.userData.pop)continue;
     obj.userData.pop=Math.max(0,obj.userData.pop-dt);
     const p=1-obj.userData.pop/.4;
     obj.scale.setScalar(r*(1-.48*Math.cos(3*Math.PI*p)*(1-p)**2));
   }
   preview.position.set(aim.x,spawn,aim.z);
-  preview.quaternion.copy(camera.quaternion);
+  eyeContact(preview,dt,1);
   preview.visible=line.visible=ring.visible=!over&&cooldown<=0;
   $('drop').disabled=!preview.visible;
   // Leave the landing area visible when looking straight down at a stack.

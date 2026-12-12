@@ -34,7 +34,7 @@ function animalModels(T) {
         part(i===5?ink:color,s*.61,.8,0,.345,.45,.28,-s*.31,cone);
         part(i===8?cream:pink,s*.61,.84,.115,.19,.29,.16,-s*.31,cone);
       }
-      if(i===4) part(ink,s*.39,.13,.845,.27,.32,.096,s*.48);
+      if(i===4) part(0x644e69,s*.39,.13,.845,.27,.32,.096,s*.48);
       if(i===5||i===8) part(cream,s*.42,-.27,.74,.46,.235,.14,s*.46);
       if(i===7||i===1) part(i===1?0x7364c8:ink,s*.21,.65,.72,.058,.19,.046,s*.21).rotation.x=-.68;
       if(i===9){
@@ -42,8 +42,15 @@ function animalModels(T) {
         part(0x1a9e84,s*.91,.14,-.1,.28,.42,.12,-s*.78);
       }
       if(i===10) part(0xff86bd,s*.26,.82,.48,.25,.25,.17);
-      part(ink,s*.35,.106,.937,.094,.125,.07);
-      part(0xffffff,s*.35-.024,.15,1,.032);
+      const eye=new T.Group();
+      eye.name='eye';
+      eye.position.set(s*.34,.115,.944);
+      group.add(eye);
+      eye.add(
+        part(0x24162f,0,0,0,.126,.154,.087),
+        part(0xffffff,-.037,.054,.077,.044),
+        part(0xffebff,.042,-.049,.079,.021)
+      );
       part(pink,s*.545,-.102,.83,.111,.06,.042).rotation.y=s*.58;
       part(cream,s*.118,-.168,.954,.185,.147,.082);
     }
