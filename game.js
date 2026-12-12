@@ -177,14 +177,21 @@ const delta=new V(),axis=new V();
 function bounds(b){
   const {p,v,r}=b;
   for(const k of ['x','z']){
-    if(Math.abs(p[k])>half-r && v[k]*p[k]>0)v[k]*=-.34;
+    if(Math.abs(p[k])>half-r && v[k]*p[k]>0)v[k]*=-.6;
   }
   clamp(p,r);
   if(p.y<=r){
     p.y=r;
-    v.y=v.y<-.8?-v.y*.19:Math.max(0,v.y);
-    v.x*=.977;v.z*=.977;
-    b.support=true;
+    const impact=-v.y;
+    // A hard, nearly vertical landing sends the animal rolling off-center.
+    if(impact>11 && Math.hypot(v.x,v.z)<.5){
+      const direction=Math.random()*Math.PI*2;
+      const roll=impact*.075;
+      v.x+=Math.cos(direction)*roll;
+      v.z+=Math.sin(direction)*roll;
+    }
+    v.y=impact>1.15?impact*.5:Math.max(0,v.y);
+    if(v.y===0)b.support=true;
   }
 }
 // Solve contacts at a fixed timestep. Mass is proportional to sphere volume.
@@ -217,7 +224,7 @@ function step(dt){
         b.p.addScaledVector(delta,(1-weight)*depth);
         const speed=a.v.dot(delta)-b.v.dot(delta);
         if(speed>0){
-          const impulse=speed*(speed>1?1.17:1);
+          const impulse=speed*(speed>1.15?1.42:1);
           a.v.addScaledVector(delta,-weight*impulse);
           b.v.addScaledVector(delta,(1-weight)*impulse);
         }
@@ -233,7 +240,9 @@ function step(dt){
     const speed=axis.length();
     if(speed>.008)obj.rotateOnWorldAxis(axis.normalize(),speed*dt/r);
     if(b.support){
-      v.x*=.993;v.z*=.993;
+      // Apply rolling resistance once per step, outside the contact iterations.
+      const drag=Math.exp(-1.8*dt);
+      v.x*=drag;v.z*=drag;
       if(speed<.12)obj.quaternion.slerp(camera.quaternion,.028);
     }
     b.shadow.position.set(p.x,.012,p.z);
