@@ -17,14 +17,21 @@
   #evo canvas{width:30px;height:30px}
   #evo span{align-self:center;opacity:.5;font-size:10px}
   #help{font-size:12px;opacity:.8;text-align:center}
-  #mode{font:inherit;color:#30204b;border:0;border-radius:8px;padding:4px 8px}
-  canvas#game{max-height:calc(100dvh - 185px)}
+  #modes{width:min(420px,100%);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+  #modes label{display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+  #modes a{flex:none;background:#fff;color:#5734be;font-weight:bold;text-decoration:none;border-radius:24px;padding:9px 14px}
+  #mode{min-width:0;font:inherit;color:#30204b;border:0;border-radius:8px;padding:4px 8px}
+  canvas#game{max-height:calc(100dvh - 190px)}
+  @media(max-width:640px){canvas#game{max-height:calc(100dvh - 230px)}}
   #evo{max-width:100%} #evo canvas{min-width:0;object-fit:contain}
 </style>
 </head>
 <body>
 <div id="wrap">
+  <nav id="modes" aria-label="게임 모드">
   <label>게임 모드 <select id="mode"><option value="animal">동물</option><option value="pokemon">포켓몬 동물 얼굴</option><option value="egg">특별한 에그</option><option value="sketch">현호의 연습장 친구들</option><option value="cats">고양이 품종</option><option value="dragons">드래곤</option></select></label>
+    <a href="index.html">3D 모드 ↗</a>
+  </nav>
   <div id="hud">
     <div class="box"><small>점수</small><b id="score">0</b></div>
     <div class="box"><small>다음</small><canvas id="next" width="48" height="48" style="width:36px;height:36px"></canvas></div>

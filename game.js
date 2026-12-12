@@ -144,6 +144,7 @@ function add(level,pos,velocity=new V()){
   const shadow=mesh(disc,shade,0,.012,0,r,1,r);
   shadow.rotation.x=-Math.PI/2;
   balls.push({level,r,obj,p:obj.position,v:velocity,shadow,timer:0});
+  return obj;
 }
 function drop(){
   if(over||cooldown>0)return;
@@ -153,14 +154,122 @@ function drop(){
   current=next;next=random();queue();
 }
 $('drop').onclick=drop;
-const gem=new T.OctahedronGeometry(), sparkMat=[solid(0xffbf24),solid(0xffffff)];
-const sparks=[];
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const bursts=[];
+const hoop=new T.TorusGeometry(1,.028,6,64);
+const starShape=new T.Shape();
+starShape.moveTo(0,1);
+for(let i=1;i<=8;i++){
+  const r=i%2?.29:1, a=i*Math.PI/4;
+  starShape.lineTo(Math.sin(a)*r,Math.cos(a)*r);
+}
+const starGeometry=new T.ShapeGeometry(starShape);
+const starMaterial=tint(0xffffff,1);
+starMaterial.depthTest=false;
+const palette=[0xffae00,0xff459e,0x8554ff,0x13cde2,0xfff351,0xffffff];
+function effectSprite(width,height,draw,order){
+  const canvas=document.createElement('canvas');
+  canvas.width=width;canvas.height=height;
+  draw(canvas.getContext('2d'));
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  const sprite=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,depthTest:false}));
+  sprite.renderOrder=order;
+  return sprite;
+}
+const glowTemplate=effectSprite(128,128,c=>{
+  const g=c.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'white');g.addColorStop(.35,'#fff9b5');g.addColorStop(1,'#ffbb3400');
+  c.fillStyle=g;c.fillRect(0,0,128,128);
+},5);
+function popBurst(){
+  const e=bursts.shift();
+  scene.remove(e.group);
+  e.stars.dispose();
+  e.glow.material.dispose();
+  e.label.material.map.dispose();
+  e.label.material.dispose();
+  for(const rim of e.rings)rim.material.dispose();
+}
+function celebrate(pos,level,points){
+  if(bursts.length>=6)popBurst();
+  // Move earlier scores up when a chain continues in the same spot.
+  for(const previous of bursts){
+    if(previous.group.position.distanceTo(pos)<1.5)previous.lift+=.72;
+  }
+  const final=level===models.length, group=new T.Group();
+  group.position.copy(pos);
+  scene.add(group);
+  const glow=glowTemplate.clone();
+  glow.material=glowTemplate.material.clone();
+  const label=effectSprite(512,128,c=>{
+    const text=(final?'BONUS  ':'')+'+'+points;
+    c.font='1000 86px system-ui';c.textAlign='center';c.textBaseline='middle';
+    c.lineJoin='round';c.lineWidth=19;c.strokeStyle='white';c.strokeText(text,256,62);
+    c.lineWidth=11;c.strokeStyle='#57249c';c.strokeText(text,256,62);
+    c.fillStyle='#fff58a';c.fillText(text,256,62);
+  },9);
+  const rings=[0xffffff,final?0xffb216:0xff70bf].map(color=>{
+    const rim=new T.Mesh(hoop,tint(color,1));
+    rim.material.depthTest=false;
+    rim.renderOrder=6;
+    return rim;
+  });
+  const count=final?72:24+2*level;
+  const stars=new T.InstancedMesh(starGeometry,starMaterial,count);
+  stars.frustumCulled=false;
+  stars.renderOrder=7;
+  const paths=Array.from({length:count},(_,i)=>{
+    const angle=2*Math.PI*(i+Math.random()*.6)/count;
+    stars.setColorAt(i,new T.Color(palette[i%palette.length]));
+    return {angle,distance:.55+.55*Math.random(),spin:Math.random()*6-3};
+  });
+  group.add(glow,label,stars,...rings);
+  bursts.push({group,glow,label,rings,stars,paths,size:1.65+level*.21,age:0,lift:0});
+}
+const sparkTransform=new T.Object3D();
+function animateBursts(dt){
+  for(const e of bursts){
+    const t=Math.min(1,e.age+=dt), {size,glow,label,stars}=e;
+    e.group.quaternion.copy(camera.quaternion);
+    const still=reducedMotion.matches;
+    glow.scale.setScalar(size*(1.1+2*t));
+    glow.material.opacity=still?0:Math.max(0,1-t*4);
+    label.position.y=size*.52+e.lift+(still?0:1.15*(1-(1-t)**3));
+    label.scale.set(3.2,.8,1);
+    label.material.opacity=Math.min(1,(1-t)*4);
+    e.rings.forEach((rim,i)=>{
+      const p=T.MathUtils.clamp((t-i*.09)*1.9,0,1);
+      rim.visible=!still&&p>0&&p<1;
+      rim.scale.setScalar(size*(.16+.74*(1-(1-p)**3)));
+      rim.material.opacity=1-p;
+    });
+    stars.visible=!still;
+    if(still)continue;
+    e.paths.forEach(({angle,distance,spin},i)=>{
+      const p=Math.min(1,t*(1+i%4*.16));
+      const radius=size*distance*(1-(1-p)**4);
+      const s=(.13+.14*distance)*(1-p);
+      sparkTransform.position.set(Math.cos(angle)*radius,Math.sin(angle)*radius+.7*p-1.6*p*p,0);
+      sparkTransform.rotation.z=angle-Math.PI/2+spin*p;
+      sparkTransform.scale.set(s,s*(1+3*Math.max(0,1-5*p)),s);
+      sparkTransform.updateMatrix();
+      stars.setMatrixAt(i,sparkTransform.matrix);
+    });
+    stars.instanceMatrix.needsUpdate=true;
+  }
+  while(bursts.length&&bursts[0].age>=1)popBurst();
+}
 function merge(a,b){
   a.dead=b.dead=true;
   scene.remove(a.obj,b.obj,a.shadow,b.shadow);
   const pos=a.p.clone().lerp(b.p,.5), level=a.level+1;
-  if(level<models.length)add(level,pos,a.v.clone().lerp(b.v,.5).multiplyScalar(.32));
-  score+=level*(level+1)/2;
+  if(level<models.length){
+    const obj=add(level,pos,a.v.clone().lerp(b.v,.5).multiplyScalar(.32));
+    if(!reducedMotion.matches)obj.userData.pop=.4;
+  }
+  const points=level*(level+1)/2;
+  score+=points;
   $('score').textContent=score;
   if(score>best){
     best=score;
@@ -168,10 +277,7 @@ function merge(a,b){
     localStorage.setItem('animalMerge3D',best);
   }
   sound(440+level*65);
-  for(let i=0;i<15;i++){
-    const obj=mesh(gem,sparkMat[i%2],...pos.toArray(),.1,.1,.1);
-    sparks.push({obj,v:new V().randomDirection().multiplyScalar(4+a.r*2),life:.52});
-  }
+  celebrate(pos,level,points);
 }
 const delta=new V(),axis=new V();
 function bounds(b){
@@ -308,13 +414,12 @@ function tick(now){
   last=now;
   accumulator+=dt;
   while(accumulator>=1/120&&!over){step(1/120);accumulator-=1/120}
-  for(let i=sparks.length-1;i>=0;i--){
-    const s=sparks[i];
-    s.life-=dt;
-    if(s.life<=0){scene.remove(s.obj);sparks.splice(i,1);continue}
-    s.obj.position.addScaledVector(s.v,dt);
-    s.v.y-=10*dt;
-    s.obj.scale.setScalar(.25*s.life);
+  animateBursts(dt);
+  for(const {obj,r} of balls){
+    if(!obj.userData.pop)continue;
+    obj.userData.pop=Math.max(0,obj.userData.pop-dt);
+    const p=1-obj.userData.pop/.4;
+    obj.scale.setScalar(r*(1-.48*Math.cos(3*Math.PI*p)*(1-p)**2));
   }
   preview.position.set(aim.x,spawn,aim.z);
   preview.quaternion.copy(camera.quaternion);
