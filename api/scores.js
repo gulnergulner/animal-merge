@@ -1,4 +1,3 @@
-const postgres = require('postgres').default;
 const {createHmac, randomUUID} = require('node:crypto');
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 const sign = value => createHmac('sha256', process.env.SCORE_SECRET || url).update(value).digest('hex');
@@ -58,6 +57,7 @@ module.exports=async function scores(req,res){
     if(!points)return reply(422);
   }
   try{
+    const {default:postgres}=await import('postgres');
     sql??=postgres(url,{prepare:false,max:2,idle_timeout:10,connect_timeout:5,onnotice:()=>{}});
     ready??=setup().catch(err=>{ready=null;throw err});
     await ready;
