@@ -32,10 +32,32 @@ footer span{color:#b6add3}
 p{text-align:center;margin:0;font-size:13px;color:#655d87}
 dialog{text-align:center;color:inherit;padding:32px}
 dialog::backdrop{background:#25204b66}
+#album{width:min(468px,95vw);max-height:92dvh;padding:18px;background:#faf8ff}
+#album h2{margin:0;font-size:21px}
+#album header{flex-wrap:nowrap}
+#album button{font-size:13px;padding:8px 11px;background:#ece7ff}
+#album button[aria-pressed=true]{background:#6946df}
+#collection{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}
+#collection figure{margin:0;padding:6px 0;border-radius:15px;background:#fff;box-shadow:0 2px 5px #39268d0c}
+#collection img{display:block;margin:auto;width:min(60px,15vw)}
+#collection figcaption{font-size:12px;letter-spacing:-.6px}
+#collection .locked{background:#efebf9;color:#877eab}
+#collection .locked img{filter:brightness(0);opacity:.13}
+#collection .total{display:grid;place-content:center;background:#fff0bc}
+#missions{display:grid;gap:7px;margin:12px 0}
+#missions button{text-align:left;display:flex;align-items:center;justify-content:space-between;gap:6px}
+#missions button:disabled{background:#efeef6;color:#605a78;cursor:default}
+#missions span{font-size:12px}
+#notice{position:absolute;top:5px;left:50%;transform:translateX(-50%);width:max-content;max-width:49%;text-align:center;background:#ffe89a;color:#66361c;padding:8px 12px;border-radius:20px;pointer-events:none;font-size:13px}
+#book{position:relative}
+#book.fresh:after{content:'';position:absolute;width:9px;height:9px;border-radius:50%;background:#ff5478;top:2px;right:3px}
+#summary{margin:10px auto;max-width:250px}
 @media(max-width:680px){
  main{padding:10px;gap:8px}header{flex-wrap:wrap}nav{order:3;width:100%}
  button,a{font-size:12px;padding:8px 12px}.card{min-width:74px;padding:6px 10px;border-radius:16px}
  strong{font-size:21px}#next{width:46px;height:46px}p{font-size:11px}footer{padding:7px}
+ #drop{min-width:0;padding:13px;font-size:14px}#ranks,#book{padding:9px 7px}
+ #notice{font-size:11px;padding:6px;max-width:43%}
 }
 </style>
 <main>
@@ -51,14 +73,25 @@ dialog::backdrop{background:#25204b66}
 <div class="card"><small>다음</small><img id="next" alt=""><div id="name"></div></div>
 </div>
 <div id="warning" hidden>높이 주의!</div>
+<div id="notice" role="status" hidden></div>
 </div>
-<nav><button id="drop">떨어뜨리기</button><button id="ranks">🏆 순위</button></nav>
+<nav><button id="book">📖 도감</button><button id="drop">떨어뜨리기</button><button id="ranks">🏆 순위</button></nav>
 <p id="help">드래그로 위치 조절 · 탭하면 낙하 · 방향키와 스페이스도 가능</p>
 <footer id="guide" aria-label="합치기 순서"></footer>
 </main>
-<dialog id="end"><h2>게임 종료</h2><div id="result"></div><br><button id="register">🏆 순위 등록</button> <button id="again">다시 하기</button></dialog>
+<dialog id="end"><h2>게임 종료</h2><div id="result"></div><p id="summary"></p><button id="review">📖 도감</button> <button id="register">🏆 순위 등록</button> <button id="again">다시 하기</button></dialog>
+<dialog id="album" aria-labelledby="albumTitle">
+  <header><h2 id="albumTitle">나의 동물 도감</h2><button id="closeAlbum">닫기</button></header>
+  <div id="collection"></div>
+  <p>떨어뜨리거나 합쳐서 만난 동물이 이 기기에 기록돼요.</p>
+  <h3>한 판 도전 · 장식 보상</h3>
+  <p>획득한 장식은 다음 판에도 쓸 수 있어요.</p>
+  <div id="missions"></div>
+  <button id="plain">장식 벗기기</button>
+</dialog>
 <script src="ranking.js" data-game="3d"></script>
 <script src="vendor/three.min.js"></script>
 <script src="animals.js"></script>
+<script src="album.js"></script>
 <script src="game.js"></script>
 </html>

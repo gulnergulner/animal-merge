@@ -124,6 +124,11 @@ function random(points){
 }
 const aim=new V(0,0,0);
 let balls=[], current=0, next=random(0), preview, score=0, cooldown=0, over=false;
+const album=createAlbum(T,names.slice(0,ROCK),icons,()=>{
+  if(current!==ROCK)album.dress(preview);
+  for(const b of balls)if(b.level!==ROCK)album.dress(b.obj);
+  if(over)renderer.render(scene,camera);
+});
 function updateHelp(){
   $('help').textContent=view===1?'화면 위쪽은 상자 뒤로, 아래쪽은 앞으로 · 드래그로 조준하고 탭으로 낙하':
     score>=300?'돌멩이 근처에서 두 번 합치면 깨져요 · 1.25초 안에 연속 합치면 최대 5배':
@@ -150,6 +155,7 @@ function clamp(p,r){
 }
 function makeAnimal(level){
   const obj=(level===ROCK?stone:models[level]).clone();
+  if(level!==ROCK)album.dress(obj);
   obj.userData.eyes=obj.children.filter(child=>child.name==='eye');
   obj.userData.blinkIn=1+Math.random()*4;
   obj.userData.tilt=(Math.random()-.5)*.28;
@@ -200,8 +206,9 @@ function add(level,pos,velocity=new V()){
   return obj;
 }
 function drop(){
-  if(over||cooldown>0||ranking.open)return;
+  if(over||cooldown>0||ranking.open||album.open)return;
   ranking.drop(current);
+  if(current!==ROCK)album.record(current);
   add(current,new V(aim.x,spawn,aim.z));
   sound(245);
   cooldown=.5;
@@ -326,15 +333,18 @@ function merge(a,b){
   comboTime=1.25;
   const points=level*(level+1)/2*combo;
   ranking.merge(level,combo);
+  let broken=0;
   for(const rock of balls){
     if(rock.dead||rock.level!==ROCK||rock.p.distanceTo(pos)>a.r+rock.r+1.25)continue;
     const seam=rock.obj.children[1];
     if(!seam.visible)seam.visible=true;
     else{
       rock.dead=true;
+      broken++;
       scene.remove(rock.obj,rock.shadow);
     }
   }
+  album.record(level,combo,broken);
   score+=points;
   if(score>=300&&score-points<300)updateHelp();
   $('score').textContent=score;
@@ -434,6 +444,7 @@ function step(dt){
       over=true;
       $('result').textContent=score+'점 · 최고 '+best+'점';
       $('end').showModal();
+      album.finish();
       ranking.finish(score);
       sound(110);
     }
@@ -470,7 +481,7 @@ board.onpointerup=e=>{
 };
 board.onpointercancel=()=>press=null;
 window.onkeydown=e=>{
-  if(over||ranking.open)return;
+  if(over||ranking.open||album.open)return;
   if(e.code==='Space'){
     e.preventDefault();
     if(!e.repeat)drop();
@@ -488,7 +499,7 @@ let last=performance.now(), accumulator=0;
 function tick(now){
   const dt=Math.min(.08,(now-last)/1000);
   last=now;
-  if(ranking.open){requestAnimationFrame(tick);return}
+  if(ranking.open||album.open){requestAnimationFrame(tick);return}
   accumulator+=dt;
   while(accumulator>=1/120&&!over){step(1/120);accumulator-=1/120}
   animateBursts(dt);
