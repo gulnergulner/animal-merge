@@ -30,6 +30,7 @@
 <div id="wrap">
   <nav id="modes" aria-label="게임 모드">
   <label>게임 모드 <select id="mode"><option value="animal">동물</option><option value="pokemon">포켓몬 동물 얼굴</option><option value="egg">특별한 에그</option><option value="sketch">현호의 연습장 친구들</option><option value="cats">고양이 품종</option><option value="dragons">드래곤</option></select></label>
+    <button id="ranks" style="border:none;border-radius:16px;padding:8px;white-space:nowrap;cursor:pointer">🏆 순위</button>
     <a href="index.html">3D 모드 ↗</a>
   </nav>
   <div id="hud">
@@ -41,6 +42,7 @@
   <div id="evo"></div>
   <div id="help">클릭/터치로 떨어뜨리기 (←→ 이동, 스페이스) · 같은 조각 두 개가 닿으면 다음 단계로 합쳐짐 · 빨간 선을 1초 넘기면 게임 오버</div>
 </div>
+<script src="ranking.js" data-game="2d"></script>
 <script src="vendor/three.min.js"></script>
 <script src="merge-3d.js"></script>
 <script src="sketchbook.js"></script>
@@ -489,6 +491,7 @@ function drawNext() {
   drawAnimal(nctx, nxt, 18); nctx.restore();
 }
 function reset() {
+  ranking.reset();
   merge3D?.clear();
   balls = []; particles = []; popups = []; effects = []; flash = 0;
   score = 0; over = false; cooldown = 0.3; warn = false;
@@ -690,6 +693,7 @@ function addScore(pts, x, y, label = '') {
 function doMerges(list) {
   for (const [a, b] of list) {
     const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, l = a.l;
+    ranking.merge(l+1,1);
     if (l === MAXL) {
       addScore((MAXL + 1) * (MAXL + 2) / 2, x, y + 30);
       mergeFx(x, y, MAXL, true);
@@ -712,6 +716,7 @@ function setAim(clientX) {
 function drop() {
   if (over) { if (time - overAt > 0.8) reset(); return; }
   if (cooldown > 0) return;
+  ranking.drop(cur);
   balls.push(makeBall(clampX(aimX, ANIMALS[cur].r), DROP_Y, cur));
   beep(200, 0.06, 'square', 0.05);
   cur = nxt; nxt = randLevel(); drawNext();
@@ -724,7 +729,7 @@ cv.addEventListener('pointerup', e => { if (!pressed) return; pressed = false; s
 cv.addEventListener('pointerleave', () => { pressed = false; });
 cv.addEventListener('pointerdown', () => mode.blur());
 window.addEventListener('keydown', e => {
-  if (e.target === mode) return;
+  if (ranking.open || e.target === mode || e.target.closest('button,a')) return;
   if (e.key === 'ArrowLeft') aimX -= 18;
   else if (e.key === 'ArrowRight') aimX += 18;
   else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); drop(); }
@@ -813,6 +818,7 @@ function render(dt = 0) {
 let last = performance.now(), acc = 0;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if(ranking.open){requestAnimationFrame(loop);return}
   time += dt;
   if (!over) {
     cooldown = Math.max(0, cooldown - dt);
@@ -832,7 +838,7 @@ function loop(now) {
       if (b.landed && b.y - b.r < DANGER + 40) warn = true;
       maxOver = Math.max(maxOver, b.overT);
     }
-    if (maxOver > OVER_TIME) { over = true; overAt = time; beep(150, 0.6, 'sawtooth', 0.15); }
+    if (maxOver > OVER_TIME) { over = true; overAt = time; beep(150, 0.6, 'sawtooth', 0.15); ranking.finish(score); }
   }
   for (const p of particles) {
     p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt;

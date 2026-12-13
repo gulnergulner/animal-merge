@@ -16,10 +16,20 @@ scene.add(sun,new T.HemisphereLight(0xfffaff,0xd4b5eb,2.05));
 const names=['햄스터','고양이','강아지','토끼','판다','여우','사자','호랑이','쿨 늑대','드래곤','황금 유니콘 왕'];
 const radii=[.46,.58,.71,.84,.98,1.13,1.31,1.52,1.76,2.04,2.4];
 const models=animalModels(T);
+const ROCK=models.length;
+const stone=new T.Group();
+stone.add(new T.Mesh(new T.DodecahedronGeometry(1,1),new T.MeshStandardMaterial({color:0x73728c,flatShading:true})));
+const crack=new T.Mesh(new T.TorusGeometry(.99,.046,5,16),new T.MeshBasicMaterial({color:0xffce55}));
+crack.rotation.y=1.32;
+crack.rotation.z=.6;
+crack.visible=false;
+stone.add(crack);
+names.push('돌멩이');
+radii.push(.79);
 // Render the guide from the actual pieces before building the playfield.
 renderer.setSize(128,128,false);
 camera.position.z=6;
-const icons=models.map((model,i)=>{
+const icons=[...models,stone].map((model,i)=>{
   model.scale.setScalar(.74);
   model.position.y=-.08;
   scene.add(model);
@@ -27,8 +37,8 @@ const icons=models.map((model,i)=>{
   const img=new Image();
   img.src=board.toDataURL();
   img.alt=img.title=names[i];
-  if(i) $('guide').append(Object.assign(document.createElement('span'),{textContent:'›'}));
-  $('guide').append(img);
+  if(i && i!==ROCK) $('guide').append(Object.assign(document.createElement('span'),{textContent:'›'}));
+  if(i!==ROCK)$('guide').append(img);
   scene.remove(model);
   model.position.y=0;
   return img.src;
@@ -44,23 +54,29 @@ function mesh(g,material,x,y,z,w,h,d){
 }
 const solid=color=>new T.MeshStandardMaterial({color});
 const tint=(color,opacity)=>new T.MeshBasicMaterial({color,opacity,transparent:true,depthWrite:false,side:T.DoubleSide});
-const half=4, limit=6, spawn=7.25;
+const half=3.6, limit=6, spawn=7.25;
+let floorY=0,combo=0,comboTime=0;
+const platform=new T.Group(),walls=new T.Group();
+scene.add(platform,walls);
+platform.scale.set(.9,1,.9);
+walls.scale.copy(platform.scale);
 const trim=solid(0x6c5acd), base=solid(0x9787ff), glass=tint(0x8bd9ff,.095);
 const edge=tint(0xffffff,.85), post=tint(0xffffff,.24), danger=tint(0xff576b,.56);
-mesh(box,trim,0,-.34,0,8.38,.44,8.38);
-mesh(box,base,0,-.15,0,8.46,.24,8.46);
+const plinth=mesh(box,trim,0,-.34,0,8.38,.44,8.38);
+walls.add(plinth);
+platform.add(mesh(box,base,0,-.15,0,8.46,.24,8.46));
 const tiles=[solid(0xffefd2),solid(0xffe4ba)];
 for(let i=0;i<8;i++)for(let j=0;j<8;j++)
-  mesh(box,tiles[(i+j)%2],i-3.5,-.05,j-3.5,1,.1,1);
+  platform.add(mesh(box,tiles[(i+j)%2],i-3.5,-.05,j-3.5,1,.1,1));
 for(const s of [-1,1]){
   for(const t of [-1,1]){
-    mesh(cylinder,post,s*4.06,3,t*4.06,.055,6,.055);
-    mesh(cylinder,base,s*4.06,6,t*4.06,.13,.16,.13);
+    walls.add(mesh(cylinder,post,s*4.06,3,t*4.06,.055,6,.055));
+    walls.add(mesh(cylinder,base,s*4.06,6,t*4.06,.13,.16,.13));
   }
   for(const swap of [true,false]){
     function rail(material,y,w,h){
       const p=s*4.06;
-      mesh(box,material,swap?p:0,y,swap?0:p,swap?w:8.12,h,swap?8.12:w);
+      (material===base?platform:walls).add(mesh(box,material,swap?p:0,y,swap?0:p,swap?w:8.12,h,swap?8.12:w));
     }
     rail(glass,3,.008,6);
     rail(edge,6,.095,.09);
@@ -84,7 +100,7 @@ function frameCamera(){
   camera.position.set(Math.sin(angle)*Math.cos(pitch),Math.sin(pitch),Math.cos(angle)*Math.cos(pitch)).multiplyScalar(30).add(target);
   camera.up.set(-Math.sin(angle)*Math.sin(pitch),Math.cos(pitch),-Math.cos(angle)*Math.sin(pitch));
   camera.lookAt(target);
-  const span=4.32*(Math.abs(Math.cos(angle))+Math.abs(Math.sin(angle)));
+  const span=3.91*(Math.abs(Math.cos(angle))+Math.abs(Math.sin(angle)));
   zoom=Math.max(span/aspect,span*Math.sin(pitch)+4.68*Math.cos(pitch))*1.06;
   Object.assign(camera,{left:-zoom*aspect,right:zoom*aspect,top:zoom,bottom:-zoom});
   camera.updateProjectionMatrix();
@@ -98,13 +114,21 @@ const buttons=document.querySelectorAll('[data-view]');
 buttons.forEach((button,i)=>button.onclick=()=>{
   view=i;
   buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
-  $('help').textContent=view===1?'화면 위쪽은 상자 뒤로, 아래쪽은 앞으로 · 드래그로 조준하고 탭으로 낙하':'바닥을 드래그해 조준 · 탭하면 낙하 · 방향키와 스페이스도 가능';
+  updateHelp();
   frameCamera();
 });
 $('rotate').onclick=()=>{turns++;frameCamera()};
-const random=()=>Math.floor(Math.random()*5);
+function random(points){
+  const chance=points>=500?.08:points>=300?.05:0;
+  return Math.random()<chance?ROCK:Math.floor(Math.random()*5);
+}
 const aim=new V(0,0,0);
-let balls=[], current=0, next=random(), preview, score=0, cooldown=0, over=false;
+let balls=[], current=0, next=random(0), preview, score=0, cooldown=0, over=false;
+function updateHelp(){
+  $('help').textContent=view===1?'화면 위쪽은 상자 뒤로, 아래쪽은 앞으로 · 드래그로 조준하고 탭으로 낙하':
+    score>=300?'돌멩이 근처에서 두 번 합치면 깨져요 · 1.25초 안에 연속 합치면 최대 5배':
+    '드래그로 위치 조절 · 탭하면 낙하 · 1.25초 안에 연속 합치면 최대 5배';
+}
 let best=Number(localStorage.getItem('animalMerge3D')||0);
 $('best').textContent=best;
 let audio;
@@ -125,7 +149,7 @@ function clamp(p,r){
   p.z=T.MathUtils.clamp(p.z,r-half,half-r);
 }
 function makeAnimal(level){
-  const obj=models[level].clone();
+  const obj=(level===ROCK?stone:models[level]).clone();
   obj.userData.eyes=obj.children.filter(child=>child.name==='eye');
   obj.userData.blinkIn=1+Math.random()*4;
   obj.userData.tilt=(Math.random()-.5)*.28;
@@ -176,11 +200,12 @@ function add(level,pos,velocity=new V()){
   return obj;
 }
 function drop(){
-  if(over||cooldown>0)return;
+  if(over||cooldown>0||ranking.open)return;
+  ranking.drop(current);
   add(current,new V(aim.x,spawn,aim.z));
   sound(245);
   cooldown=.5;
-  current=next;next=random();queue();
+  current=next;next=random(score);queue();
 }
 $('drop').onclick=drop;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -232,11 +257,11 @@ function celebrate(pos,level,points){
   const glow=glowTemplate.clone();
   glow.material=glowTemplate.material.clone();
   const label=effectSprite(512,128,c=>{
-    const text=(final?'BONUS  ':'')+'+'+points;
+    const text=(final?'BONUS  ':combo>1?'×'+combo+'  ':'')+'+'+points;
     c.font='1000 86px system-ui';c.textAlign='center';c.textBaseline='middle';
-    c.lineJoin='round';c.lineWidth=19;c.strokeStyle='white';c.strokeText(text,256,62);
-    c.lineWidth=11;c.strokeStyle='#57249c';c.strokeText(text,256,62);
-    c.fillStyle='#fff58a';c.fillText(text,256,62);
+    c.lineJoin='round';c.lineWidth=19;c.strokeStyle='white';c.strokeText(text,256,62,480);
+    c.lineWidth=11;c.strokeStyle='#57249c';c.strokeText(text,256,62,480);
+    c.fillStyle='#fff58a';c.fillText(text,256,62,480);
   },9);
   const rings=[0xffffff,final?0xffb216:0xff70bf].map(color=>{
     const rim=new T.Mesh(hoop,tint(color,1));
@@ -297,9 +322,23 @@ function merge(a,b){
     const obj=add(level,pos,a.v.clone().lerp(b.v,.5).multiplyScalar(.32));
     if(!reducedMotion.matches)obj.userData.pop=.4;
   }
-  const points=level*(level+1)/2;
+  combo=comboTime>0?(combo>=3?5:combo+1):1;
+  comboTime=1.25;
+  const points=level*(level+1)/2*combo;
+  ranking.merge(level,combo);
+  for(const rock of balls){
+    if(rock.dead||rock.level!==ROCK||rock.p.distanceTo(pos)>a.r+rock.r+1.25)continue;
+    const seam=rock.obj.children[1];
+    if(!seam.visible)seam.visible=true;
+    else{
+      rock.dead=true;
+      scene.remove(rock.obj,rock.shadow);
+    }
+  }
   score+=points;
+  if(score>=300&&score-points<300)updateHelp();
   $('score').textContent=score;
+  $('difficulty').textContent=score>=300?'돌멩이 '+(score>=500?8:5)+'%':score>=100?'바닥 상승':'';
   if(score>best){
     best=score;
     $('best').textContent=best;
@@ -315,8 +354,8 @@ function bounds(b){
     if(Math.abs(p[k])>half-r && v[k]*p[k]>0)v[k]*=-.6;
   }
   clamp(p,r);
-  if(p.y<=r){
-    p.y=r;
+  if(p.y<=r+floorY){
+    p.y=r+floorY;
     const impact=-v.y;
     // A hard, nearly vertical landing sends the animal rolling off-center.
     if(impact>11 && Math.hypot(v.x,v.z)<.5){
@@ -331,6 +370,14 @@ function bounds(b){
 }
 // Solve contacts at a fixed timestep. Mass is proportional to sphere volume.
 function step(dt){
+  comboTime=Math.max(0,comboTime-dt);
+  const goal=score<100?0:Math.min(1.1,.1+(score-100)/800);
+  if(floorY<goal){
+    floorY=Math.min(goal,floorY+dt*.22);
+    platform.position.y=floorY;
+    plinth.scale.y=.44+floorY;
+    plinth.position.y=-.34+floorY/2;
+  }
   cooldown=Math.max(0,cooldown-dt);
   for(const b of balls){
     b.support=false;
@@ -349,7 +396,7 @@ function step(dt){
         delta.subVectors(b.p,a.p);
         const d2=delta.lengthSq(), sum=a.r+b.r;
         if(d2>sum*sum)continue;
-        if(a.level===b.level){merge(a,b);break}
+        if(a.level===b.level&&a.level!==ROCK){merge(a,b);break}
         const d=Math.sqrt(d2);
         if(d)delta.divideScalar(d);else delta.set(1,0,0);
         if(Math.abs(delta.y)>.2)(delta.y>0?b:a).support=true;
@@ -379,14 +426,15 @@ function step(dt){
       const drag=Math.exp(-1.8*dt);
       v.x*=drag;v.z*=drag;
     }
-    b.shadow.position.set(p.x,.012,p.z);
-    b.shadow.scale.setScalar(r*Math.max(.35,1-(p.y-r)*.1));
+    b.shadow.position.set(p.x,floorY+.012,p.z);
+    b.shadow.scale.setScalar(r*Math.max(.35,1-(p.y-r-floorY)*.1));
     b.timer=b.support&&p.y+r>limit&&v.lengthSq()<1?b.timer+dt:0;
     if(b.timer>0)warning=true;
     if(b.timer>=1&&!over){
       over=true;
       $('result').textContent=score+'점 · 최고 '+best+'점';
-      document.querySelector('dialog').showModal();
+      $('end').showModal();
+      ranking.finish(score);
       sound(110);
     }
   }
@@ -400,7 +448,7 @@ function aimAt(x,y){
   const right=(x-rect.left-rect.width/2)*2*zoom/rect.height;
   const front=(y-rect.top-rect.height/2)*2*zoom/rect.height;
   // Side view maps the full board height to depth for easier touch control.
-  const depth=view===0?(front-target.y*Math.cos(pitch))/Math.sin(pitch):view===1?front*.88:front;
+  const depth=view===0?(front-(target.y-floorY)*Math.cos(pitch))/Math.sin(pitch):view===1?front*.88:front;
   aim.set(right*Math.cos(angle)+depth*Math.sin(angle),0,depth*Math.cos(angle)-right*Math.sin(angle));
   clamp(aim,radii[current]);
 }
@@ -422,7 +470,7 @@ board.onpointerup=e=>{
 };
 board.onpointercancel=()=>press=null;
 window.onkeydown=e=>{
-  if(over)return;
+  if(over||ranking.open)return;
   if(e.code==='Space'){
     e.preventDefault();
     if(!e.repeat)drop();
@@ -435,11 +483,12 @@ window.onkeydown=e=>{
   clamp(aim,radii[current]);
 };
 $('again').onclick=()=>location.reload();
-document.querySelector('dialog').oncancel=e=>e.preventDefault();
+$('end').oncancel=e=>e.preventDefault();
 let last=performance.now(), accumulator=0;
 function tick(now){
   const dt=Math.min(.08,(now-last)/1000);
   last=now;
+  if(ranking.open){requestAnimationFrame(tick);return}
   accumulator+=dt;
   while(accumulator>=1/120&&!over){step(1/120);accumulator-=1/120}
   animateBursts(dt);
@@ -460,10 +509,11 @@ function tick(now){
     preview.visible=false;
     line.visible=false;
   }
-  ring.position.set(aim.x,view===2?spawn+1:.04,aim.z);
+  ring.position.set(aim.x,view===2?spawn+1:floorY+.04,aim.z);
   ring.scale.setScalar(radii[current]+.12);
   line.position.copy(aim);
-  line.scale.y=spawn-radii[current];
+  line.position.y=floorY;
+  line.scale.y=spawn-radii[current]-floorY;
   renderer.render(scene,camera);
   if(!over)requestAnimationFrame(tick);
 }

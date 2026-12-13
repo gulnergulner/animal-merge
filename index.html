@@ -47,16 +47,17 @@ dialog::backdrop{background:#25204b66}
 <div id="stage">
 <canvas id="board" aria-label="동물 낙하 위치 선택"></canvas>
 <div class="line">
-<div class="card"><small>점수</small><strong id="score">0</strong><small>최고 <b id="best">0</b></small></div>
+<div class="card"><small>점수</small><strong id="score">0</strong><small>최고 <b id="best">0</b></small><small id="difficulty"></small></div>
 <div class="card"><small>다음</small><img id="next" alt=""><div id="name"></div></div>
 </div>
 <div id="warning" hidden>높이 주의!</div>
 </div>
-<nav><button id="drop">떨어뜨리기</button></nav>
+<nav><button id="drop">떨어뜨리기</button><button id="ranks">🏆 순위</button></nav>
 <p id="help">드래그로 위치 조절 · 탭하면 낙하 · 방향키와 스페이스도 가능</p>
 <footer id="guide" aria-label="합치기 순서"></footer>
 </main>
-<dialog><h2>게임 종료</h2><div id="result"></div><br><button id="again">다시 하기</button></dialog>
+<dialog id="end"><h2>게임 종료</h2><div id="result"></div><br><button id="register">🏆 순위 등록</button> <button id="again">다시 하기</button></dialog>
+<script src="ranking.js" data-game="3d"></script>
 <script src="vendor/three.min.js"></script>
 <script src="animals.js"></script>
 <script src="game.js"></script>
