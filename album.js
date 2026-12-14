@@ -1,7 +1,7 @@
 function createAlbum(T, names, icons, refresh) {
   const get=id=>document.getElementById(id);
   const dialog=get('album');
-  const key='animalAlbum3D';
+  const key=fruitMode?'fruitAlbum3D':'animalAlbum3D';
   let data;
   try{data=JSON.parse(localStorage.getItem(key))}catch{}
   if(!Array.isArray(data?.counts)||data.counts.length!==names.length||!Array.isArray(data.unlocked)){
@@ -25,7 +25,7 @@ function createAlbum(T, names, icons, refresh) {
   }
   function save(){
     try{localStorage.setItem(key,JSON.stringify(data))}
-    catch{get('albumTitle').textContent='동물 도감 · 저장 공간 부족'}
+    catch{get('albumTitle').textContent='도감 · 저장 공간 부족'}
   }
   let timer;
   function record(level,multiplier=0,rocks=0){

@@ -52,19 +52,43 @@ dialog::backdrop{background:#25204b66}
 #book{position:relative}
 #book.fresh:after{content:'';position:absolute;width:9px;height:9px;border-radius:50%;background:#ff5478;top:2px;right:3px}
 #summary{margin:10px auto;max-width:250px}
+.modes{display:flex;gap:6px;white-space:nowrap}
+#switch{background:#dcffe6;color:#156143}
+.orchard{background:radial-gradient(ellipse at 50% 35%,#fffdf0,#e3f8dd 55%,#a6dfca);color:#164d40}
+.orchard em,.orchard strong{color:#177c59}
+.orchard button[aria-pressed=true],.orchard #drop,.orchard #again{background:#187956;box-shadow:0 4px #0d503b}
+.orchard #switch{background:#eee8ff;color:#553aa7}
+.orchard #guide{background:#fffef5;align-items:stretch}
+#guide button{padding:0;min-width:0;flex:1;background:none;font-size:12px;border-radius:10px}
+#guide button:hover,#guide button:focus-visible{background:#d9f6d5}
+#guide button img{display:block;width:95%;margin:auto}
+#guide .bonus{background:#fff1ba;color:#865112}
+#verse{font-size:12px;text-align:center;color:#246046}
+#reflection{max-width:min(370px,94vw);background:#fffef4;padding:22px}
+#reflection img{width:105px}
+#reflection p{margin:12px 0 20px;font-size:15px;word-break:keep-all}
+#reflection h2{margin:0}
+@media(max-width:850px){
+ main>header{flex-wrap:wrap}main>header nav{order:3;width:100%}
+}
 @media(max-width:680px){
  main{padding:10px;gap:8px}header{flex-wrap:wrap}nav{order:3;width:100%}
  button,a{font-size:12px;padding:8px 12px}.card{min-width:74px;padding:6px 10px;border-radius:16px}
  strong{font-size:21px}#next{width:46px;height:46px}p{font-size:11px}footer{padding:7px}
  #drop{min-width:0;padding:13px;font-size:14px}#ranks,#book{padding:9px 7px}
  #notice{font-size:11px;padding:6px;max-width:43%}
+ .modes a{padding:8px}
+ #guide button{font-size:clamp(9px,2.8vw,12px);letter-spacing:-.6px;word-break:keep-all}
+ #guide button img{width:100%}
+ #verse{font-size:11px}
+ .orchard #drop{padding-inline:9px}
 }
 </style>
 <main>
 <header>
 <h1>동물 합치기 <em>3D</em></h1>
 <nav aria-label="시점"><button data-view="0" aria-pressed="true">입체</button><button data-view="1">옆에서</button><button data-view="2">위에서</button><button id="rotate">↻ 회전</button></nav>
-<a href="classic.html">2D 모드 ↗</a>
+<div class="modes"><a id="switch" href="?mode=fruit">🌱 성령의 열매</a><a href="classic.html">2D 모드 ↗</a></div>
 </header>
 <div id="stage">
 <canvas id="board" aria-label="동물 낙하 위치 선택"></canvas>
@@ -77,8 +101,14 @@ dialog::backdrop{background:#25204b66}
 </div>
 <nav><button id="book">📖 도감</button><button id="drop">떨어뜨리기</button><button id="ranks">🏆 순위</button></nav>
 <p id="help">드래그로 위치 조절 · 탭하면 낙하 · 방향키와 스페이스도 가능</p>
+<div id="verse" hidden>갈라디아서 5장 22–23절 · 열매를 눌러 오늘의 실천을 보세요</div>
 <footer id="guide" aria-label="합치기 순서"></footer>
 </main>
+<dialog id="reflection" aria-labelledby="virtueName">
+  <small id="origin"></small><img id="fruitIcon" alt="">
+  <h2 id="virtueName"></h2><p id="practice"></p>
+  <form method="dialog"><button>게임으로 돌아가기</button></form>
+</dialog>
 <dialog id="end"><h2>게임 종료</h2><div id="result"></div><p id="summary"></p><button id="review">📖 도감</button> <button id="register">🏆 순위 등록</button> <button id="again">다시 하기</button></dialog>
 <dialog id="album" aria-labelledby="albumTitle">
   <header><h2 id="albumTitle">나의 동물 도감</h2><button id="closeAlbum">닫기</button></header>
@@ -89,9 +119,24 @@ dialog::backdrop{background:#25204b66}
   <div id="missions"></div>
   <button id="plain">장식 벗기기</button>
 </dialog>
+<script>
+const fruitMode=new URLSearchParams(location.search).get('mode')==='fruit';
+if(fruitMode){
+  document.body.classList.add('orchard');
+  document.title='성령의 열매 합치기 3D';
+  document.querySelector('h1').innerHTML='성령의 열매 <em>3D</em>';
+  document.querySelector('#switch').href='index.html';
+  document.querySelector('#switch').textContent='🐹 동물 모드';
+  document.querySelector('#board').setAttribute('aria-label','열매 낙하 위치 선택');
+  document.querySelector('#verse').hidden=false;
+  document.querySelector('#albumTitle').textContent='나의 열매 도감';
+  document.querySelector('#collection + p').textContent='아홉 열매에 믿음과 소망 두 가지 보너스가 더해져요.';
+}
+</script>
 <script src="ranking.js" data-game="3d"></script>
 <script src="vendor/three.min.js"></script>
 <script src="animals.js"></script>
+<script src="fruits.js"></script>
 <script src="album.js"></script>
 <script src="game.js"></script>
 </html>

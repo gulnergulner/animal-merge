@@ -18,7 +18,7 @@ function verify(events,mode,elapsed) {
     if(!Number.isInteger(event))return;
     if(event<=0){
       drops++;
-      if(event===-11&&mode==='3d'&&score>=300)continue;
+      if(event===-11&&mode!=='2d'&&score>=300)continue;
       if(event < -4)return;
       counts[-event]++;
       continue;
@@ -40,7 +40,7 @@ module.exports=async function scores(req,res){
   if(req.method!=='POST')return reply(405);
   if(!url)return reply(503);
   const {mode,action,id,range,nickname,ticket,events}=req.body||{};
-  if(!['2d','3d'].includes(mode)||typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))return reply(400);
+  if(!['2d','3d','fruit'].includes(mode)||typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))return reply(400);
   const player=sign('player:'+id);
   const signature=(run,start)=>sign([player,mode,run,start].join('|'));
   if(action==='start'){

@@ -13,9 +13,9 @@ const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.1,100);
 const sun=new T.DirectionalLight(0xfff5de,2.25);
 sun.position.set(-4,8,5);
 scene.add(sun,new T.HemisphereLight(0xfffaff,0xd4b5eb,2.05));
-const names=['햄스터','고양이','강아지','토끼','판다','여우','사자','호랑이','쿨 늑대','드래곤','황금 유니콘 왕'];
+const names=fruitMode?virtues.map(v=>v[0]):['햄스터','고양이','강아지','토끼','판다','여우','사자','호랑이','쿨 늑대','드래곤','황금 유니콘 왕'];
 const radii=[.46,.58,.71,.84,.98,1.13,1.31,1.52,1.76,2.04,2.4];
-const models=animalModels(T);
+const models=fruitMode?fruitModels(T):animalModels(T);
 const ROCK=models.length;
 const stone=new T.Group();
 stone.add(new T.Mesh(new T.DodecahedronGeometry(1,1),new T.MeshStandardMaterial({color:0x73728c,flatShading:true})));
@@ -30,15 +30,30 @@ radii.push(.79);
 renderer.setSize(128,128,false);
 camera.position.z=6;
 const icons=[...models,stone].map((model,i)=>{
-  model.scale.setScalar(.74);
+  model.scale.setScalar(fruitMode?.7:.74);
   model.position.y=-.08;
   scene.add(model);
   renderer.render(scene,camera);
   const img=new Image();
   img.src=board.toDataURL();
   img.alt=img.title=names[i];
-  if(i && i!==ROCK) $('guide').append(Object.assign(document.createElement('span'),{textContent:'›'}));
-  if(i!==ROCK)$('guide').append(img);
+  if(i!==ROCK && fruitMode){
+    const entry=document.createElement('button');
+    if(i>=9)entry.className='bonus';
+    img.alt='';
+    entry.append(img,names[i]);
+    entry.onclick=()=>{
+      $('origin').textContent=i<9?'갈라디아서 5장 22–23절 · '+(i+1)+'번째 열매':'보너스 · 고린도전서 13장 13절';
+      $('fruitIcon').src=img.src;
+      $('virtueName').textContent=names[i]+' · '+virtues[i][1];
+      $('practice').textContent=virtues[i][2];
+      $('reflection').showModal();
+    };
+    $('guide').append(entry);
+  }else if(i!==ROCK){
+    if(i)$('guide').append(Object.assign(document.createElement('span'),{textContent:'›'}));
+    $('guide').append(img);
+  }
   scene.remove(model);
   model.position.y=0;
   return img.src;
@@ -60,12 +75,12 @@ const platform=new T.Group(),walls=new T.Group();
 scene.add(platform,walls);
 platform.scale.set(.9,1,.9);
 walls.scale.copy(platform.scale);
-const trim=solid(0x6c5acd), base=solid(0x9787ff), glass=tint(0x8bd9ff,.095);
+const trim=solid(fruitMode?0x147052:0x6c5acd), base=solid(fruitMode?0x58bd84:0x9787ff), glass=tint(fruitMode?0xb2eeb9:0x8bd9ff,.095);
 const edge=tint(0xffffff,.85), post=tint(0xffffff,.24), danger=tint(0xff576b,.56);
 const plinth=mesh(box,trim,0,-.34,0,8.38,.44,8.38);
 walls.add(plinth);
 platform.add(mesh(box,base,0,-.15,0,8.46,.24,8.46));
-const tiles=[solid(0xffefd2),solid(0xffe4ba)];
+const tiles=fruitMode?[solid(0xfff4c3),solid(0xf0dea2)]:[solid(0xffefd2),solid(0xffe4ba)];
 for(let i=0;i<8;i++)for(let j=0;j<8;j++)
   platform.add(mesh(box,tiles[(i+j)%2],i-3.5,-.05,j-3.5,1,.1,1));
 for(const s of [-1,1]){
@@ -134,7 +149,8 @@ function updateHelp(){
     score>=300?'돌멩이 근처에서 두 번 합치면 깨져요 · 1.25초 안에 연속 합치면 최대 5배':
     '드래그로 위치 조절 · 탭하면 낙하 · 1.25초 안에 연속 합치면 최대 5배';
 }
-let best=Number(localStorage.getItem('animalMerge3D')||0);
+const bestKey=fruitMode?'fruitMerge3D':'animalMerge3D';
+let best=Number(localStorage.getItem(bestKey)||0);
 $('best').textContent=best;
 let audio;
 function sound(freq){
@@ -205,8 +221,9 @@ function add(level,pos,velocity=new V()){
   balls.push({level,r,obj,p:obj.position,v:velocity,shadow,timer:0});
   return obj;
 }
+function paused(){return ranking.open||album.open||$('reflection').open}
 function drop(){
-  if(over||cooldown>0||ranking.open||album.open)return;
+  if(over||cooldown>0||paused())return;
   ranking.drop(current);
   if(current!==ROCK)album.record(current);
   add(current,new V(aim.x,spawn,aim.z));
@@ -352,7 +369,7 @@ function merge(a,b){
   if(score>best){
     best=score;
     $('best').textContent=best;
-    localStorage.setItem('animalMerge3D',best);
+    localStorage.setItem(bestKey,best);
   }
   sound(440+level*65);
   celebrate(pos,level,points);
@@ -481,7 +498,7 @@ board.onpointerup=e=>{
 };
 board.onpointercancel=()=>press=null;
 window.onkeydown=e=>{
-  if(over||ranking.open||album.open)return;
+  if(over||paused())return;
   if(e.code==='Space'){
     e.preventDefault();
     if(!e.repeat)drop();
@@ -499,7 +516,7 @@ let last=performance.now(), accumulator=0;
 function tick(now){
   const dt=Math.min(.08,(now-last)/1000);
   last=now;
-  if(ranking.open||album.open){requestAnimationFrame(tick);return}
+  if(paused()){requestAnimationFrame(tick);return}
   accumulator+=dt;
   while(accumulator>=1/120&&!over){step(1/120);accumulator-=1/120}
   animateBursts(dt);
