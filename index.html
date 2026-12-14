@@ -63,6 +63,7 @@ dialog::backdrop{background:#25204b66}
 #guide button:hover,#guide button:focus-visible{background:#d9f6d5}
 #guide button img{display:block;width:95%;margin:auto}
 #guide .bonus{background:#fff1ba;color:#865112}
+#guide .love{background:#ffe1e7;color:#a71e48}
 #verse{font-size:12px;text-align:center;color:#246046}
 #reflection{max-width:min(370px,94vw);background:#fffef4;padding:22px}
 #reflection img{width:105px}
@@ -127,6 +128,7 @@ if(fruitMode){
   document.querySelector('h1').innerHTML='성령의 열매 <em>3D</em>';
   document.querySelector('#switch').href='index.html';
   document.querySelector('#switch').textContent='🐹 동물 모드';
+  document.querySelector('.modes a:last-child').href='classic.html?mode=fruit';
   document.querySelector('#board').setAttribute('aria-label','열매 낙하 위치 선택');
   document.querySelector('#verse').hidden=false;
   document.querySelector('#albumTitle').textContent='나의 열매 도감';

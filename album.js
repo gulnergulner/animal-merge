@@ -7,6 +7,11 @@ function createAlbum(T, names, icons, refresh) {
   if(!Array.isArray(data?.counts)||data.counts.length!==names.length||!Array.isArray(data.unlocked)){
     data={counts:names.map(()=>0), unlocked:[], wearing:null};
   }
+  if(fruitMode && !data.order){
+    data.counts=fruitOrder.map(id=>data.counts[id]);
+    data.order=fruitOrder;
+    save();
+  }
   const run={merges:0,combo:0,rocks:0,found:0};
   const missions=[
     {id:'merges',title:'🌱 새싹',goal:3,task:'합치기 3회'},

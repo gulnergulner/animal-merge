@@ -11,6 +11,7 @@ async function setup() {
 
 // Check the piece inventory and rebuild the score instead of trusting a posted total.
 function verify(events,mode,elapsed) {
+  const twoD=mode==='2d'||mode==='fruit2d';
   if(!Array.isArray(events)||events.length>30000)return;
   const counts=Array(11).fill(0);
   let score=0,drops=0,combo=0;
@@ -18,14 +19,14 @@ function verify(events,mode,elapsed) {
     if(!Number.isInteger(event))return;
     if(event<=0){
       drops++;
-      if(event===-11&&mode!=='2d'&&score>=300)continue;
+      if(event===-11&&!twoD&&score>=300)continue;
       if(event < -4)return;
       counts[-event]++;
       continue;
     }
     const level=event%100, multiplier=Math.floor(event/100);
     if(level<1||level>11||counts[level-1]<2)return;
-    if(multiplier!==1 && (mode==='2d'||multiplier!==[1,2,3,5,5,5][combo]))return;
+    if(multiplier!==1 && (twoD||multiplier!==[1,2,3,5,5,5][combo]))return;
     combo=multiplier;
     counts[level-1]-=2;
     if(level<11)counts[level]++;
@@ -40,7 +41,7 @@ module.exports=async function scores(req,res){
   if(req.method!=='POST')return reply(405);
   if(!url)return reply(503);
   const {mode,action,id,range,nickname,ticket,events}=req.body||{};
-  if(!['2d','3d','fruit'].includes(mode)||typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))return reply(400);
+  if(!['2d','3d','fruit','fruit2d'].includes(mode)||typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))return reply(400);
   const player=sign('player:'+id);
   const signature=(run,start)=>sign([player,mode,run,start].join('|'));
   if(action==='start'){

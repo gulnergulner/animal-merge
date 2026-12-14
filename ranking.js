@@ -1,5 +1,6 @@
 const ranking=(()=>{
-  const mode=typeof fruitMode!=='undefined'&&fruitMode?'fruit':document.currentScript.dataset.game;
+  const twoD=document.currentScript.dataset.game==='2d';
+  const mode=fruitMode?(twoD?'fruit2d':'fruit'):document.currentScript.dataset.game;
   const key='animal-ranks-'+mode;
   const id=localStorage.animalPlayer ||= crypto.randomUUID?.() ||
     Array.from(crypto.getRandomValues(new Uint8Array(18)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -19,7 +20,7 @@ const ranking=(()=>{
     #rankPanel p{color:#625387;font:600 13px system-ui;margin:10px 0}
     #rankPanel form{margin:14px 0}
     </style>
-    <h2>🏆 ${mode==='fruit'?'성령의 열매':mode.toUpperCase()} 명예의 전당</h2>
+    <h2>🏆 ${fruitMode?'성령의 열매 ':''}${twoD?'2D':'3D'} 명예의 전당</h2>
     <div><button data-period="day">오늘</button> <button data-period="week">이번 주</button> <button data-period="all">전체</button></div>
     <p id="rankStatus" role="status"></p><section></section>
     <form hidden><p></p><input required maxlength="12" pattern="[가-힣a-zA-Z0-9_]{1,12}" title="한글, 영문, 숫자, 밑줄 1~12자" placeholder="닉네임" aria-label="닉네임"> <button type="submit">순위 등록</button></form>
@@ -109,7 +110,7 @@ const ranking=(()=>{
       const record={time:Date.now(),points,nickname:localStorage.animalNickname||'나'};
       result={...record,events};
       if(points)localStorage.setItem(key,JSON.stringify([record,...saved()].slice(0,500)));
-      if(mode==='2d'&&points)show('all');
+      if(twoD&&points)show('all');
       if(register)register.textContent=points?'🏆 순위 등록':'🏆 순위 보기';
     }
   };

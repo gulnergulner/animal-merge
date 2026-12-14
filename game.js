@@ -39,11 +39,12 @@ const icons=[...models,stone].map((model,i)=>{
   img.alt=img.title=names[i];
   if(i!==ROCK && fruitMode){
     const entry=document.createElement('button');
-    if(i>=9)entry.className='bonus';
+    if(fruitOrder[i]>=9)entry.className='bonus';
+    if(fruitOrder[i]===0)entry.className='love';
     img.alt='';
     entry.append(img,names[i]);
     entry.onclick=()=>{
-      $('origin').textContent=i<9?'갈라디아서 5장 22–23절 · '+(i+1)+'번째 열매':'보너스 · 고린도전서 13장 13절';
+      $('origin').textContent=fruitSource(i);
       $('fruitIcon').src=img.src;
       $('virtueName').textContent=names[i]+' · '+virtues[i][1];
       $('practice').textContent=virtues[i][2];

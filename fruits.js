@@ -1,5 +1,5 @@
 // The fruit designs and practice prompts are original illustrations of the themes.
-const virtues=[
+const fruitCatalog=[
   ['사랑','딸기','오늘 한 사람에게 고마운 마음을 전해 보세요.'],
   ['희락','귤','오늘 기뻤던 일 한 가지를 나눠 보세요.'],
   ['화평','블루베리','다툰 친구에게 먼저 다정하게 말을 건네 보세요.'],
@@ -13,11 +13,21 @@ const virtues=[
   ['소망','황금 사과','힘든 친구에게 내일을 응원하는 말을 전해 보세요.']
 ];
 
+// Stable catalog IDs keep the 2D art, 3D models and saved discoveries aligned.
+const fruitOrder=[1,2,3,4,5,6,7,8,9,10,0];
+const virtues=fruitOrder.map(id=>fruitCatalog[id]);
+const fruitColors=[0xff3454,0xff8418,0x6476eb,0xffde26,0x90d832,0xff9fae,
+  0xa04dc8,0xcce653,0x45c77b,0x40d9fa,0xffb50f];
+function fruitSource(level){
+  const id=fruitOrder[level];
+  if(id===0)return '마지막 단계 · 갈라디아서 5장 22–23절';
+  return id>=9?'보너스 · 고린도전서 13장 13절':'갈라디아서 5장 22–23절';
+}
+
 function fruitModels(T){
-  const colors=[0xff3454,0xff8418,0x6476eb,0xffde26,0x90d832,0xff9fae,
-    0xa04dc8,0xcce653,0x45c77b,0x40d9fa,0xffb50f];
   const sphere=new T.SphereGeometry(1,32,24), materials=new Map();
-  return colors.map((color,i)=>{
+  return fruitOrder.map(i=>{
+    const color=fruitColors[i];
     const root=new T.Group();
     function part(c,x,y,z,w,h=w,d=w,tilt=0,parent=root,geometry=sphere){
       if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.43}));
@@ -51,6 +61,15 @@ function fruitModels(T){
       const a=k*2.4,y=k/11-.8,r=Math.sqrt(1-y*y)*(1+.22*y);
       if(Math.cos(a)<.62||Math.abs(y)>.45)
         part(0xffe690,r*Math.sin(a),y,r*Math.cos(a),.041,.071,.041);
+    }
+    if(i===0){
+      const heart=new T.Shape();
+      heart.moveTo(0,-.18);
+      heart.bezierCurveTo(-.35,.05,-.12,.23,0,.1);
+      heart.bezierCurveTo(.12,.23,.35,.05,0,-.18);
+      const badge=part(0xfff2d6,0,.55,.96,1,1,1,0,root,
+        new T.ExtrudeGeometry(heart,{depth:.035,bevelEnabled:false}));
+      badge.rotation.x=-.5;
     }
     if(i===3)for(const s of [-1,1])part(color,0,s*.95,0,.16,.16,.16);
     if(i===8)for(let k=0;k<5;k++){
