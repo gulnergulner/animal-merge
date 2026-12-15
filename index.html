@@ -29,6 +29,15 @@ footer span{color:#b6add3}
 #drop{padding:13px 36px;font-size:17px;min-width:180px}
 #drop:active{transform:translateY(3px);box-shadow:none}
 #drop:disabled{opacity:.65}
+#power{display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px}
+#magnet{display:grid;gap:4px;min-width:124px;background:#fff;color:#59469a;padding:7px 13px;font-size:13px}
+#magnet:disabled{cursor:default}
+#magnet:enabled{color:#522744;background:#ffdc63;box-shadow:0 3px #ed9855}
+#magnet.active{color:white;background:#b12b76}
+.track{display:block;height:5px;background:#37245626;border-radius:5px;overflow:hidden}
+.track i{display:block;height:100%;background:#ed4689;transform-origin:left;transform:scaleX(0)}
+.active .track i{background:#ffdf77}
+#comboHud{margin-top:5px;color:#ba2565;font-size:12px}
 p{text-align:center;margin:0;font-size:13px;color:#655d87}
 dialog{text-align:center;color:inherit;padding:32px}
 dialog::backdrop{background:#25204b66}
@@ -77,6 +86,9 @@ dialog::backdrop{background:#25204b66}
  button,a{font-size:12px;padding:8px 12px}.card{min-width:74px;padding:6px 10px;border-radius:16px}
  strong{font-size:21px}#next{width:46px;height:46px}p{font-size:11px}footer{padding:7px}
  #drop{min-width:0;padding:13px;font-size:14px}#ranks,#book{padding:9px 7px}
+ #power{order:2;font-size:11px;gap:6px;word-break:keep-all}
+ main>nav{order:3}
+ #help,#verse,#guide{order:4}
  #notice{font-size:11px;padding:6px;max-width:43%}
  .modes a{padding:8px}
  #guide button{font-size:clamp(9px,2.8vw,12px);letter-spacing:-.6px;word-break:keep-all}
@@ -94,11 +106,18 @@ dialog::backdrop{background:#25204b66}
 <div id="stage">
 <canvas id="board" aria-label="동물 낙하 위치 선택"></canvas>
 <div class="line">
-<div class="card"><small>점수</small><strong id="score">0</strong><small>최고 <b id="best">0</b></small><small id="difficulty"></small></div>
+<div class="card"><small>점수</small><strong id="score">0</strong><small>최고 <b id="best">0</b></small><small id="difficulty"></small>
+<div id="comboHud" hidden><span id="multiplier"></span><span class="track"><i id="comboBar"></i></span></div></div>
 <div class="card"><small>다음</small><img id="next" alt=""><div id="name"></div></div>
 </div>
 <div id="warning" hidden>높이 주의!</div>
 <div id="notice" role="status" hidden></div>
+</div>
+<div id="power">
+  <button id="magnet" disabled aria-keyshortcuts="M" title="같은 종류끼리 2.5초 동안 끌어당겨요 (M)">
+    <span id="charge"></span><span class="track"><i id="energy"></i></span>
+  </button>
+  <span id="powerHint" role="status"></span>
 </div>
 <nav><button id="book">📖 도감</button><button id="drop">떨어뜨리기</button><button id="ranks">🏆 순위</button></nav>
 <p id="help">드래그로 위치 조절 · 탭하면 낙하 · 방향키와 스페이스도 가능</p>

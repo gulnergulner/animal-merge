@@ -223,11 +223,101 @@ function add(level,pos,velocity=new V()){
   return obj;
 }
 function paused(){return ranking.open||album.open||$('reflection').open}
+
+const chargeGoal=4, magnetDuration=2.5;
+let energy=0, magnetTime=0, pairs=[], pairsDirty=true;
+const links=[], linkMaterial=new T.LineDashedMaterial({
+  color:0xff2973,dashSize:.16,gapSize:.09,transparent:true,opacity:.88,depthTest:false
+});
+// Keep each pair together until a merge or drop changes the board.
+function pairUp(){
+  const candidates=[];
+  for(let i=0;i<balls.length;i++){
+    const a=balls[i];
+    if(a.level===ROCK)continue;
+    for(let j=i+1;j<balls.length;j++){
+      const b=balls[j];
+      if(a.level===b.level)candidates.push({a,b,d:a.p.distanceToSquared(b.p)});
+    }
+  }
+  const taken=new Set();
+  pairs=candidates.sort((x,y)=>x.d-y.d).filter(({a,b})=>{
+    if(taken.has(a)||taken.has(b))return false;
+    taken.add(a);taken.add(b);
+    return true;
+  });
+  pairsDirty=false;
+}
+function activateMagnet(){
+  if(over||paused()||magnetTime>0||energy<chargeGoal)return;
+  if(pairsDirty)pairUp();
+  if(!pairs.length)return;
+  energy=0;
+  magnetTime=magnetDuration;
+  sound(680);
+  updatePower();
+}
+$('magnet').onclick=activateMagnet;
+const pull=new V();
+function attract(dt){
+  if(pairsDirty)pairUp();
+  for(const {a,b} of pairs){
+    pull.subVectors(b.p,a.p).normalize();
+    // Limit closing speed so pieces still roll and collide with obstacles.
+    const closing=a.v.dot(pull)-b.v.dot(pull);
+    const impulse=Math.min(14*dt,Math.max(0,(8-closing)/2));
+    a.v.addScaledVector(pull,impulse);
+    b.v.addScaledVector(pull,-impulse);
+  }
+}
+function showLinks(count){
+  while(links.length<count){
+    const geometry=new T.BufferGeometry().setFromPoints([new V(),new V()]);
+    geometry.setAttribute('lineDistance',new T.Float32BufferAttribute([0,0],1));
+    const link=new T.Line(geometry,linkMaterial);
+    link.frustumCulled=false;
+    link.renderOrder=5;
+    scene.add(link);
+    links.push(link);
+  }
+  links.forEach((link,i)=>{
+    link.visible=i<count;
+    if(!link.visible)return;
+    const {a,b}=pairs[i], {position,lineDistance}=link.geometry.attributes;
+    position.setXYZ(0,a.p.x,a.p.y,a.p.z);
+    position.setXYZ(1,b.p.x,b.p.y,b.p.z);
+    lineDistance.setX(1,a.p.distanceTo(b.p));
+    position.needsUpdate=lineDistance.needsUpdate=true;
+  });
+}
+function setLabel(id,value){
+  if($(id).textContent!==value)$(id).textContent=value;
+}
+function updatePower(){
+  const active=magnetTime>0, full=energy===chargeGoal;
+  if((active||full)&&pairsDirty)pairUp();
+  const ready=full&&pairs.length>0&&!active&&!over;
+  const button=$('magnet');
+  if(button.disabled===ready)button.disabled=!ready;
+  button.classList.toggle('active',active);
+  setLabel('charge',active?'🧲 '+(Math.ceil(magnetTime*10)/10).toFixed(1)+'초':
+    ready?'🧲 자석 쓰기 (M)':'🧲 자석 '+energy+'/'+chargeGoal);
+  setLabel('powerHint',active?'같은 짝을 끌어당기는 중!':ready?pairs.length+'쌍을 2.5초간 끌어당겨요':
+    full?'같은 짝이 생기면 쓸 수 있어요':'합칠 때마다 자석이 충전돼요');
+  $('energy').style.transform='scaleX('+(active?magnetTime/magnetDuration:energy/chargeGoal)+')';
+  showLinks((ready||active)&&!over?pairs.length:0);
+  $('comboHud').hidden=comboTime<=0;
+  if(comboTime>0){
+    setLabel('multiplier','다음 ×'+nextCombo());
+    $('comboBar').style.transform='scaleX('+comboTime/comboWindow+')';
+  }
+}
 function drop(){
   if(over||cooldown>0||paused())return;
   ranking.drop(current);
   if(current!==ROCK)album.record(current);
   add(current,new V(aim.x,spawn,aim.z));
+  pairsDirty=true;
   sound(245);
   cooldown=.5;
   current=next;next=random(score);queue();
@@ -339,6 +429,8 @@ function animateBursts(dt){
   }
   while(bursts.length&&bursts[0].age>=1)popBurst();
 }
+const comboWindow=1.25;
+function nextCombo(){return comboTime>0?(combo>=3?5:combo+1):1}
 function merge(a,b){
   a.dead=b.dead=true;
   scene.remove(a.obj,b.obj,a.shadow,b.shadow);
@@ -347,8 +439,10 @@ function merge(a,b){
     const obj=add(level,pos,a.v.clone().lerp(b.v,.5).multiplyScalar(.32));
     if(!reducedMotion.matches)obj.userData.pop=.4;
   }
-  combo=comboTime>0?(combo>=3?5:combo+1):1;
-  comboTime=1.25;
+  combo=nextCombo();
+  comboTime=comboWindow;
+  pairsDirty=true;
+  if(magnetTime<=0)energy=Math.min(chargeGoal,energy+1);
   const points=level*(level+1)/2*combo;
   ranking.merge(level,combo);
   let broken=0;
@@ -407,6 +501,7 @@ function step(dt){
     plinth.position.y=-.34+floorY/2;
   }
   cooldown=Math.max(0,cooldown-dt);
+  if(magnetTime>0)attract(dt);
   for(const b of balls){
     b.support=false;
     b.v.y-=24*dt;
@@ -443,6 +538,7 @@ function step(dt){
     for(const b of balls)if(!b.dead)bounds(b);
   }
   balls=balls.filter(b=>!b.dead);
+  magnetTime=Math.max(0,magnetTime-dt);
   let warning=false;
   for(const b of balls){
     const {p,v,obj,r}=b;
@@ -500,6 +596,7 @@ board.onpointerup=e=>{
 board.onpointercancel=()=>press=null;
 window.onkeydown=e=>{
   if(over||paused())return;
+  if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)activateMagnet();
   if(e.code==='Space'){
     e.preventDefault();
     if(!e.repeat)drop();
@@ -520,6 +617,7 @@ function tick(now){
   if(paused()){requestAnimationFrame(tick);return}
   accumulator+=dt;
   while(accumulator>=1/120&&!over){step(1/120);accumulator-=1/120}
+  updatePower();
   animateBursts(dt);
   for(const {obj,r,v,support} of balls){
     const attention=support?1-T.MathUtils.smoothstep(v.length(),.12,.8):0;
@@ -548,4 +646,5 @@ function tick(now){
 }
 frameCamera();
 queue();
+updatePower();
 requestAnimationFrame(tick);
