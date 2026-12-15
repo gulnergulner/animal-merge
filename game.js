@@ -170,22 +170,49 @@ function clamp(p,r){
   p.x=T.MathUtils.clamp(p.x,r-half,half-r);
   p.z=T.MathUtils.clamp(p.z,r-half,half-r);
 }
+const closedEye=new T.Mesh(new T.TorusGeometry(.117,.034,8,18,Math.PI),
+  new T.MeshBasicMaterial({color:0x302038}));
+closedEye.scale.y=.82;
+const heart=effectSprite(128,128,c=>{
+  c.beginPath();
+  c.moveTo(64,113);
+  c.bezierCurveTo(-38,48,38,-14,64,35);
+  c.bezierCurveTo(90,-14,166,48,64,113);
+  c.lineWidth=12;c.lineJoin='round';c.strokeStyle='white';c.stroke();
+  c.fillStyle='#ff3678';c.fill();
+  c.beginPath();c.ellipse(38,36,10,6,-.65,0,2*Math.PI);
+  c.fillStyle='#ffd5ed';c.fill();
+},4);
+const snooze=effectSprite(128,128,c=>{
+  c.font='900 72px system-ui';c.lineWidth=10;c.lineJoin='round';
+  c.strokeStyle='white';c.fillStyle='#6751bc';
+  c.strokeText('z',9,109);c.fillText('z',9,109);
+  c.strokeText('Z',58,70);c.fillText('Z',58,70);
+},4);
+snooze.material.depthTest=true;
 function makeAnimal(level){
   const obj=(level===ROCK?stone:models[level]).clone();
   if(level!==ROCK)album.dress(obj);
   obj.userData.eyes=obj.children.filter(child=>child.name==='eye');
+  for(const eye of obj.userData.eyes){
+    const arc=closedEye.clone();
+    arc.visible=false;
+    eye.add(arc);
+  }
   obj.userData.blinkIn=1+Math.random()*4;
+  obj.userData.napDelay=6+obj.userData.blinkIn;
   obj.userData.tilt=(Math.random()-.5)*.28;
   return obj;
 }
 const gaze=new T.Quaternion(), pose=new T.Euler(), localView=new V();
-function eyeContact(obj,dt,attention){
+function eyeContact(obj,dt,attention,happy=false,asleep=false){
   const face=obj.userData;
   // In an orthographic view, all faces share the same forward direction.
   // A small inward turn makes animals at the edges look toward the player.
   const screen=localView.copy(obj.position).project(camera);
   const yaw=-screen.x*.16, pitch=screen.y*.16;
-  pose.set(pitch,yaw,reducedMotion.matches?0:face.tilt);
+  const nod=asleep&&!reducedMotion.matches?.12+.09*Math.sin(face.rest*3):0;
+  pose.set(pitch+nod,yaw,reducedMotion.matches?0:face.tilt);
   gaze.setFromEuler(pose).premultiply(camera.quaternion);
   obj.quaternion.slerp(gaze,1-Math.exp(-9*attention*dt));
 
@@ -193,11 +220,56 @@ function eyeContact(obj,dt,attention){
   if(face.blinkIn<0)face.blinkIn=2.4+Math.random()*4;
   const blink=reducedMotion.matches?0:Math.max(0,1-Math.abs(face.blinkIn-.09)/.09);
   for(const eye of face.eyes){
-    eye.scale.y=1-.91*blink;
+    const [pupil,shine,glint,arc]=eye.children;
+    arc.visible=happy||asleep;
+    pupil.visible=!arc.visible;
+    shine.visible=glint.visible=pupil.visible&&blink<.65;
+    eye.scale.y=arc.visible?1:1-.91*blink;
     eye.position.x=Math.sign(eye.position.x)*.34+yaw*.13;
     eye.position.y=.115-pitch*.13;
-    eye.children[1].visible=eye.children[2].visible=blink<.65;
+    if(arc.visible){
+      arc.rotation.z=asleep?Math.PI:0;
+      arc.position.set(0,asleep?.03:-.055,.063);
+    }
   }
+}
+// The highest contact point along the drop path wins, even on a stack.
+function landingTarget(){
+  if(over||cooldown>0)return;
+  let top=-Infinity, targetBall;
+  for(const b of balls){
+    const reach=(b.r+radii[current])**2-(aim.x-b.p.x)**2-(aim.z-b.p.z)**2;
+    if(reach<=0)continue;
+    const y=b.p.y+Math.sqrt(reach);
+    if(y>top){top=y;targetBall=b}
+  }
+  return targetBall;
+}
+function react(b,dt,targetBall){
+  const {obj,r,v,support}=b, face=obj.userData;
+  const attention=support?1-T.MathUtils.smoothstep(v.length(),.12,.8):0;
+  if(b.level===ROCK){eyeContact(obj,dt,attention);return}
+  const match=b===targetBall&&b.level===current;
+  face.joy=Math.max(0,(face.joy||0)-dt);
+  face.rest=attention>.95&&b!==targetBall&&!face.joy?(face.rest||0)+dt:0;
+  // Stagger short naps so a crowded board stays readable.
+  const asleep=face.rest>=face.napDelay&&(face.rest-face.napDelay)%14<3.5;
+  eyeContact(obj,dt,attention,match||face.joy>0,asleep);
+  if(!match&&!asleep){
+    if(face.icon)face.icon.visible=false;
+    return;
+  }
+  if(!face.icon){
+    face.icon=heart.clone();
+    obj.add(face.icon);
+  }
+  const icon=face.icon;
+  icon.visible=true;
+  icon.material=match?heart.material:snooze.material;
+  const wave=reducedMotion.matches?0:Math.sin((match?face.blinkIn:face.rest)*(match?6:3));
+  const size=Math.max(.74,.58/r)*(match?1+.08*wave:.9);
+  icon.scale.setScalar(size);
+  icon.center.set(.5-1.02/size,.5-(1+.09*wave)/size);
 }
 function queue(){
   if(preview)scene.remove(preview);
@@ -437,6 +509,7 @@ function merge(a,b){
   const pos=a.p.clone().lerp(b.p,.5), level=a.level+1;
   if(level<models.length){
     const obj=add(level,pos,a.v.clone().lerp(b.v,.5).multiplyScalar(.32));
+    obj.userData.joy=1.35;
     if(!reducedMotion.matches)obj.userData.pop=.4;
   }
   combo=nextCombo();
@@ -619,20 +692,21 @@ function tick(now){
   while(accumulator>=1/120&&!over){step(1/120);accumulator-=1/120}
   updatePower();
   animateBursts(dt);
-  for(const {obj,r,v,support} of balls){
-    const attention=support?1-T.MathUtils.smoothstep(v.length(),.12,.8):0;
-    eyeContact(obj,dt,attention);
+  const targetBall=landingTarget();
+  for(const b of balls){
+    const {obj,r}=b;
+    react(b,dt,targetBall);
     if(!obj.userData.pop)continue;
     obj.userData.pop=Math.max(0,obj.userData.pop-dt);
     const p=1-obj.userData.pop/.4;
     obj.scale.setScalar(r*(1-.48*Math.cos(3*Math.PI*p)*(1-p)**2));
   }
   preview.position.set(aim.x,spawn,aim.z);
-  eyeContact(preview,dt,1);
+  eyeContact(preview,dt,1,current!==ROCK&&targetBall?.level===current);
   preview.visible=line.visible=ring.visible=!over&&cooldown<=0;
   $('drop').disabled=!preview.visible;
   // Leave the landing area visible when looking straight down at a stack.
-  if(view===2 && balls.some(b=>Math.hypot(b.p.x-aim.x,b.p.z-aim.z)<b.r+radii[current])){
+  if(view===2&&targetBall){
     preview.visible=false;
     line.visible=false;
   }
