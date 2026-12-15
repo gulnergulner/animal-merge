@@ -22,6 +22,10 @@ nav{justify-content:center;gap:5px}
 small{color:#756d97;font-size:12px;display:block}
 strong{font-size:28px;color:#6946df}
 #next{display:block;width:68px;height:68px;margin:auto}
+#swap{pointer-events:auto;margin-top:5px;padding:7px 10px;background:#6946df;color:white;font-size:13px}
+.orchard #swap{background:#187956}
+#swap:disabled{background:#eeecf6;color:#686183;cursor:default}
+#help.quest{color:#803909;background:#ffefb9;border-radius:14px;padding:3px 8px;margin:-3px auto}
 #warning{position:absolute;bottom:8%;left:50%;transform:translateX(-50%);color:white;background:#ef516c;border-radius:30px;padding:8px 15px}
 footer{padding:10px 16px;gap:0}
 footer img{width:7.6%;max-width:60px}
@@ -87,6 +91,7 @@ dialog::backdrop{background:#25204b66}
  strong{font-size:21px}#next{width:46px;height:46px}p{font-size:11px}footer{padding:7px}
  #drop{min-width:0;padding:13px;font-size:14px}#ranks,#book{padding:9px 7px}
  #power{order:2;font-size:11px;gap:6px;word-break:keep-all}
+ #swap{font-size:12px;padding:7px 6px}
  main>nav{order:3}
  #help,#verse,#guide{order:4}
  #notice{font-size:11px;padding:6px;max-width:43%}
@@ -108,7 +113,8 @@ dialog::backdrop{background:#25204b66}
 <div class="line">
 <div class="card"><small>점수</small><strong id="score">0</strong><small>최고 <b id="best">0</b></small><small id="difficulty"></small>
 <div id="comboHud" hidden><span id="multiplier"></span><span class="track"><i id="comboBar"></i></span></div></div>
-<div class="card"><small>다음</small><img id="next" alt=""><div id="name"></div></div>
+<div class="card"><small>다음</small><img id="next" alt=""><div id="name"></div>
+<button id="swap" aria-keyshortcuts="S" title="현재 조각과 다음 조각 교환 (S)"></button></div>
 </div>
 <div id="warning" hidden>높이 주의!</div>
 <div id="notice" role="status" hidden></div>
@@ -120,7 +126,7 @@ dialog::backdrop{background:#25204b66}
   <span id="powerHint" role="status"></span>
 </div>
 <nav><button id="book">📖 도감</button><button id="drop">떨어뜨리기</button><button id="ranks">🏆 순위</button></nav>
-<p id="help">드래그로 위치 조절 · 탭하면 낙하 · 방향키와 스페이스도 가능</p>
+<p id="help" role="status">드래그로 위치 조절 · 탭하면 낙하 · 방향키와 스페이스도 가능</p>
 <div id="verse" hidden>갈라디아서 5장 22–23절 · 열매를 눌러 오늘의 실천을 보세요</div>
 <footer id="guide" aria-label="합치기 순서"></footer>
 </main>

@@ -145,7 +145,19 @@ const album=createAlbum(T,names.slice(0,ROCK),icons,()=>{
   for(const b of balls)if(b.level!==ROCK)album.dress(b.obj);
   if(over)renderer.render(scene,camera);
 });
+let swaps=1, drops=0, nextQuest=2, starBall=null, tries=0, wins=0, rewardTime=0;
+const swapLimit=3;
 function updateHelp(){
+  $('help').classList.toggle('quest',!!starBall||rewardTime>0);
+  if(rewardTime>0){
+    $('help').textContent='⭐ 미션 성공! 교환권 +1 · 이번 판 '+wins+'회 성공';
+    return;
+  }
+  if(starBall){
+    const remaining=tries?'낙하 '+tries+'회 남음':'다음 낙하 전까지';
+    $('help').textContent='⭐ '+names[starBall.level]+' 합치면 교환권 +1 · '+remaining;
+    return;
+  }
   $('help').textContent=view===1?'화면 위쪽은 상자 뒤로, 아래쪽은 앞으로 · 드래그로 조준하고 탭으로 낙하':
     score>=300?'돌멩이 근처에서 두 번 합치면 깨져요 · 1.25초 안에 연속 합치면 최대 5배':
     '드래그로 위치 조절 · 탭하면 낙하 · 1.25초 안에 연속 합치면 최대 5배';
@@ -234,11 +246,11 @@ function eyeContact(obj,dt,attention,happy=false,asleep=false){
   }
 }
 // The highest contact point along the drop path wins, even on a stack.
-function landingTarget(){
+function landingTarget(at=aim,level=current){
   if(over||cooldown>0)return;
   let top=-Infinity, targetBall;
   for(const b of balls){
-    const reach=(b.r+radii[current])**2-(aim.x-b.p.x)**2-(aim.z-b.p.z)**2;
+    const reach=(b.r+radii[level])**2-(at.x-b.p.x)**2-(at.z-b.p.z)**2;
     if(reach<=0)continue;
     const y=b.p.y+Math.sqrt(reach);
     if(y>top){top=y;targetBall=b}
@@ -281,7 +293,21 @@ function queue(){
   $('next').src=icons[next];
   $('next').alt=$('name').textContent=names[next];
   $('drop').textContent=names[current]+' 떨어뜨리기';
+  updateSwap();
 }
+function updateSwap(){
+  $('swap').disabled=swaps===0||current===next||over;
+  $('swap').textContent='↔ 교환 '+swaps;
+  $('swap').setAttribute('aria-label',names[current]+'와 '+names[next]+' 교환, 교환권 '+swaps+'장');
+}
+function swapPieces(){
+  if(over||paused()||!swaps||current===next)return;
+  [current,next]=[next,current];
+  swaps--;
+  queue();
+  sound(365);
+}
+$('swap').onclick=swapPieces;
 const disc=new T.CircleGeometry(1,32), shade=tint(0x713e63,.17);
 function add(level,pos,velocity=new V()){
   const obj=makeAnimal(level), r=radii[level];
@@ -386,6 +412,13 @@ function updatePower(){
 }
 function drop(){
   if(over||cooldown>0||paused())return;
+  drops++;
+  // Let the last attempt finish rolling until the player releases another piece.
+  if(starBall){
+    if(tries>0)tries--;
+    else endQuest(false);
+    if(starBall)updateHelp();
+  }
   ranking.drop(current);
   if(current!==ROCK)album.record(current);
   add(current,new V(aim.x,spawn,aim.z));
@@ -405,6 +438,62 @@ for(let i=1;i<=8;i++){
   starShape.lineTo(Math.sin(a)*r,Math.cos(a)*r);
 }
 const starGeometry=new T.ShapeGeometry(starShape);
+const marker=effectSprite(128,128,c=>{
+  c.beginPath();
+  for(let i=0;i<10;i++){
+    const angle=i*Math.PI/5,r=i%2?28:55;
+    c.lineTo(64+Math.sin(angle)*r,67-Math.cos(angle)*r);
+  }
+  c.closePath();
+  c.lineJoin='round';c.strokeStyle='white';c.lineWidth=16;c.stroke();
+  c.strokeStyle='#ab530c';c.lineWidth=7;c.stroke();
+  c.fillStyle='#ffdc39';c.fill();
+  c.fillStyle='#743509';
+  for(const x of [53,75]){
+    c.beginPath();c.ellipse(x,65,4,7,0,0,Math.PI*2);c.fill();
+  }
+},8);
+marker.visible=false;
+scene.add(marker);
+function endQuest(success){
+  starBall=null;
+  marker.visible=false;
+  nextQuest=drops+2;
+  if(success){
+    swaps++;
+    wins++;
+    rewardTime=2;
+    updateSwap();
+    sound(880);
+  }
+  updateHelp();
+}
+function updateQuest(dt){
+  if(rewardTime>0){
+    rewardTime=Math.max(0,rewardTime-dt);
+    if(!rewardTime)updateHelp();
+  }
+  if(!starBall&&drops>=nextQuest&&swaps<swapLimit&&!rewardTime&&cooldown<=0){
+    // Prefer a high, reachable piece that matches one of the two shown.
+    for(const b of balls){
+      if(b.level===ROCK||!b.support||(b.level!==current&&b.level!==next))continue;
+      if(starBall&&b.p.y+b.r<=starBall.p.y+starBall.r)continue;
+      if(landingTarget(b.p,b.level)===b)starBall=b;
+    }
+    if(starBall){
+      tries=3;
+      marker.visible=true;
+      updateHelp();
+    }
+  }
+  if(starBall){
+    const {p,r}=starBall;
+    const size=Math.max(.82,r*.92);
+    marker.position.copy(p);
+    marker.scale.setScalar(size);
+    marker.center.set(.5+.74*r/size,.5-.78*r/size);
+  }
+}
 const starMaterial=tint(0xffffff,1);
 starMaterial.depthTest=false;
 const palette=[0xffae00,0xff459e,0x8554ff,0x13cde2,0xfff351,0xffffff];
@@ -504,6 +593,7 @@ function animateBursts(dt){
 const comboWindow=1.25;
 function nextCombo(){return comboTime>0?(combo>=3?5:combo+1):1}
 function merge(a,b){
+  if(a===starBall||b===starBall)endQuest(true);
   a.dead=b.dead=true;
   scene.remove(a.obj,b.obj,a.shadow,b.shadow);
   const pos=a.p.clone().lerp(b.p,.5), level=a.level+1;
@@ -632,6 +722,8 @@ function step(dt){
       $('result').textContent=score+'점 · 최고 '+best+'점';
       $('end').showModal();
       album.finish();
+      $('summary').textContent+=' · 별 미션 '+wins+'회';
+      updateSwap();
       ranking.finish(score);
       sound(110);
     }
@@ -669,6 +761,7 @@ board.onpointerup=e=>{
 board.onpointercancel=()=>press=null;
 window.onkeydown=e=>{
   if(over||paused())return;
+  if(e.code==='KeyS'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)swapPieces();
   if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)activateMagnet();
   if(e.code==='Space'){
     e.preventDefault();
@@ -691,6 +784,7 @@ function tick(now){
   accumulator+=dt;
   while(accumulator>=1/120&&!over){step(1/120);accumulator-=1/120}
   updatePower();
+  if(!over)updateQuest(dt);
   animateBursts(dt);
   const targetBall=landingTarget();
   for(const b of balls){
